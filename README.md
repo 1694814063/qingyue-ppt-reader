@@ -1,5 +1,7 @@
 # 轻阅 · PPT 阅读器
 
+**[⬇ 下载 轻阅.exe](https://github.com/1694814063/qingyue-ppt-reader/releases/latest)** ｜ Windows 单文件，13MB，不用装 Python、不用装 Office。
+
 把 `.pptx` 变成**双击就能放映的网页**：版式、图片、视频、音频、超链接、备注都在，
 页面切换和元素入场动画也会跟着动，字体可以打进文件里，换一台没装这个字体的电脑也显示成一样。
 没有编辑功能，所以体积很小。
