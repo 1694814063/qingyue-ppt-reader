@@ -1,0 +1,235 @@
+# -*- coding: utf-8 -*-
+"""图形界面（只用 Python 自带的 Tkinter，不依赖任何第三方库）。"""
+from __future__ import annotations
+
+import os
+import threading
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+from . import core
+
+BG = "#f6f7f9"
+ACCENT = "#2b6cf6"
+
+
+def default_out(pptx):
+    base = os.path.splitext(os.path.basename(pptx))[0]
+    parent = os.path.dirname(os.path.abspath(pptx))
+    return os.path.join(parent, base + "_阅读版")
+
+
+class App:
+    def __init__(self, root):
+        self.root = root
+        self.path = tk.StringVar()
+        self.out = tk.StringVar()
+        self.single = tk.BooleanVar(value=False)
+        self.embed_fonts = tk.BooleanVar(value=True)
+        self.with_hidden = tk.BooleanVar(value=False)
+        self.autoplay = tk.BooleanVar(value=True)
+        self.audio_autoplay = tk.BooleanVar(value=False)
+        self.busy = False
+        self._build()
+
+    # ------------------------------------------------------------ 界面
+    def _build(self):
+        r = self.root
+        r.title("轻阅 · PPT 阅读器")
+        r.geometry("760x540")
+        r.minsize(680, 480)
+        r.configure(bg=BG)
+
+        top = tk.Frame(r, bg=BG)
+        top.pack(fill="x", padx=18, pady=(16, 6))
+        tk.Label(top, text="PPT 阅读器", font=("Microsoft YaHei UI", 15, "bold"),
+                 bg=BG, fg="#1c1f26").pack(side="left")
+        tk.Label(top, text="打开就能放映 · 字体内置 · 无需装 Office",
+                 font=("Microsoft YaHei UI", 9), bg=BG, fg="#8a909c").pack(
+            side="left", padx=10, pady=(6, 0))
+
+        box = tk.LabelFrame(r, text=" 文件 ", bg=BG, fg="#4a505c",
+                            font=("Microsoft YaHei UI", 9), bd=1, relief="solid",
+                            labelanchor="nw")
+        box.pack(fill="x", padx=18, pady=8)
+        row = tk.Frame(box, bg=BG)
+        row.pack(fill="x", padx=12, pady=(10, 6))
+        tk.Entry(row, textvariable=self.path, font=("Microsoft YaHei UI", 9),
+                 relief="solid", bd=1, bg="#fff").pack(side="left", fill="x",
+                                                       expand=True, ipady=4)
+        tk.Button(row, text="选择文件", command=self.pick,
+                  font=("Microsoft YaHei UI", 9), relief="flat", bg="#e8ebf0",
+                  activebackground="#dde1e8", padx=12, cursor="hand2").pack(
+            side="left", padx=(8, 0))
+
+        row2 = tk.Frame(box, bg=BG)
+        row2.pack(fill="x", padx=12, pady=(0, 10))
+        tk.Label(row2, text="输出到", font=("Microsoft YaHei UI", 9), bg=BG,
+                 fg="#6b7280").pack(side="left")
+        tk.Entry(row2, textvariable=self.out, font=("Microsoft YaHei UI", 9),
+                 relief="solid", bd=1, bg="#fff").pack(side="left", fill="x",
+                                                       expand=True, ipady=3, padx=6)
+        tk.Button(row2, text="换目录", command=self.pick_out,
+                  font=("Microsoft YaHei UI", 9), relief="flat", bg="#e8ebf0",
+                  activebackground="#dde1e8", padx=10, cursor="hand2").pack(side="left")
+
+        opt = tk.LabelFrame(r, text=" 选项 ", bg=BG, fg="#4a505c",
+                            font=("Microsoft YaHei UI", 9), bd=1, relief="solid",
+                            labelanchor="nw")
+        opt.pack(fill="x", padx=18, pady=6)
+        tk.Checkbutton(opt, text="内置字体（换电脑也能显示成一样，体积会变大）",
+                       variable=self.embed_fonts, bg=BG,
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
+            anchor="w", padx=12, pady=(8, 0))
+        tk.Checkbutton(opt, text="单文件 HTML（图片视频字全都塞进一个文件，方便拷走）",
+                       variable=self.single, bg=BG,
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
+            anchor="w", padx=12, pady=(2, 0))
+        tk.Checkbutton(opt, text="也放隐藏幻灯片（默认跟 PowerPoint 放映一样跳过）",
+                       variable=self.with_hidden, bg=BG,
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
+            anchor="w", padx=12, pady=(2, 0))
+        tk.Checkbutton(opt, text="视频进入本页自动播放（默认开）",
+                       variable=self.autoplay, bg=BG,
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
+            anchor="w", padx=12, pady=(2, 0))
+        tk.Checkbutton(opt, text="音频进入本页自动播放（默认关）",
+                       variable=self.audio_autoplay, bg=BG,
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
+            anchor="w", padx=12, pady=(2, 10))
+
+        btns = tk.Frame(r, bg=BG)
+        btns.pack(fill="x", padx=18, pady=(10, 4))
+        self.b_open = tk.Button(btns, text="打开阅读", command=lambda: self.run(True),
+                                font=("Microsoft YaHei UI", 10, "bold"),
+                                bg=ACCENT, fg="#fff", relief="flat",
+                                activebackground="#1f5ae0", activeforeground="#fff",
+                                padx=22, pady=7, cursor="hand2")
+        self.b_open.pack(side="left")
+        self.b_export = tk.Button(btns, text="只导出 HTML", command=lambda: self.run(False),
+                                  font=("Microsoft YaHei UI", 10), bg="#e8ebf0",
+                                  relief="flat", activebackground="#dde1e8",
+                                  padx=16, pady=7, cursor="hand2")
+        self.b_export.pack(side="left", padx=8)
+        tk.Button(btns, text="打开输出目录", command=self.open_out,
+                  font=("Microsoft YaHei UI", 10), bg="#e8ebf0", relief="flat",
+                  activebackground="#dde1e8", padx=14, pady=7, cursor="hand2").pack(
+            side="left")
+
+        self.log = tk.Text(r, height=9, bg="#1f2228", fg="#c9d1dc", bd=0,
+                           font=("Consolas", 9), padx=10, pady=8, wrap="word")
+        self.log.pack(fill="both", expand=True, padx=18, pady=(6, 4))
+        self.log.configure(state="disabled")
+
+        self.status = tk.Label(r, text="选择一个 .pptx 文件开始", anchor="w",
+                               bg=BG, fg="#8a909c", font=("Microsoft YaHei UI", 9))
+        self.status.pack(fill="x", padx=18, pady=(0, 10))
+        self.root.bind("<Return>", lambda e: self.run(True))
+
+    # ------------------------------------------------------------ 交互
+    def pick(self):
+        p = filedialog.askopenfilename(
+            title="选择 PPTX",
+            filetypes=[("PowerPoint 文件", "*.pptx *.pptm *.ppsx"), ("所有文件", "*.*")])
+        if p:
+            self.path.set(p)
+            self.out.set(default_out(p))
+
+    def pick_out(self):
+        p = filedialog.askdirectory(title="选择输出目录")
+        if p:
+            self.out.set(p)
+
+    def open_out(self):
+        d = self.out.get().strip()
+        if d and os.path.isdir(d):
+            try:
+                os.startfile(d)  # type: ignore[attr-defined]
+            except AttributeError:
+                import webbrowser
+                webbrowser.open("file://" + d)
+        else:
+            messagebox.showinfo("提示", "还没有输出目录，先转换一次吧。")
+
+    def say(self, text):
+        self.log.configure(state="normal")
+        self.log.insert("end", text + "\n")
+        self.log.see("end")
+        self.log.configure(state="disabled")
+        self.status.configure(text=text)
+        self.root.update_idletasks()
+
+    def run(self, open_after=True):
+        if self.busy:
+            return
+        p = self.path.get().strip().strip('"')
+        if not p:
+            self.pick()
+            p = self.path.get().strip().strip('"')
+            if not p:
+                return
+        if not os.path.isfile(p):
+            messagebox.showwarning("找不到文件", "这个路径下没有文件：\n%s" % p)
+            return
+        out = self.out.get().strip() or default_out(p)
+        self.out.set(out)
+        self.busy = True
+        self.b_open.configure(state="disabled")
+        self.b_export.configure(state="disabled")
+        self.log.configure(state="normal")
+        self.log.delete("1.0", "end")
+        self.log.configure(state="disabled")
+        threading.Thread(target=self._work, args=(p, out, open_after),
+                         daemon=True).start()
+
+    def _work(self, path, out, open_after):
+        try:
+            r = core.convert(path, out, single=self.single.get(),
+                             embed_fonts=self.embed_fonts.get(),
+                             with_hidden=self.with_hidden.get(),
+                             autoplay=self.autoplay.get(),
+                             audio_autoplay=self.audio_autoplay.get(),
+                             progress=lambda t: self.root.after(0, self.say, t))
+            self.root.after(0, self._done, r, out, open_after)
+        except Exception as exc:
+            self.root.after(0, self._fail, exc)
+
+    def _fail(self, exc):
+        self.busy = False
+        self.b_open.configure(state="normal")
+        self.b_export.configure(state="normal")
+        self.say("出错：%s" % exc)
+        messagebox.showerror("出错", str(exc))
+
+    def _done(self, r, out, open_after):
+        self.busy = False
+        self.b_open.configure(state="normal")
+        self.b_export.configure(state="normal")
+        if not r.ok:
+            self.say("✗ " + r.error)
+            messagebox.showerror("没有成功", r.error)
+            return
+        self.say("✓ 完成：%d 页，用时 %.1f 秒" % (r.slides, r.seconds))
+        if r.hidden:
+            self.say("已跳过 %d 页隐藏幻灯片" % r.hidden)
+        self.say("输出：%s" % out)
+        self.say("体积：%.1f MB" % (r.size / 1048576.0))
+        if r.fonts:
+            self.say("已内置字体：%s" % "、".join(r.fonts))
+        else:
+            self.say("字体：使用本机字体显示")
+        for w in r.warnings:
+            self.say("· 提示：" + w)
+        if open_after:
+            core.open_reader(r.html_path, fullscreen=True)
+            self.say("已在放映窗口打开。← → 翻页，F 全屏，N 看备注。")
+
+
+def run():
+    root = tk.Tk()
+    try:
+        root.tk.call("tk", "scaling", 1.25)
+    except Exception:
+        pass
+    App(root)
+    root.mainloop()

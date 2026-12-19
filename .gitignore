@@ -1,0 +1,6 @@
+build/
+dist/
+*.pyc
+__pycache__/
+_.py
+预览/
