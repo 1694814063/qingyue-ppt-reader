@@ -178,11 +178,18 @@ JS = r"""
       v.muted=!!SET.vMute;
       var p=v.play();
       if(p&&p.catch){
-        p.catch(function(){
-          if(SET.vMute) return;
-          v.muted=true; trackMute(v);
-          var q=v.play(); if(q&&q.catch) q.catch(function(){});
-          toast('已静音自动播放，点一下画面即可恢复声音');
+        p.catch(function(err){
+          var n=(err&&err.name)||'';
+          if(n==='NotAllowedError'){
+            if(SET.vMute) return;
+            v.muted=true; trackMute(v);
+            var q=v.play(); if(q&&q.catch) q.catch(function(){});
+            toast('已静音自动播放，点一下画面即可恢复声音');
+            return;
+          }
+          /* AbortError：刚 pause 过／还在缓冲，稍后再补一次，别当成被拦 */
+          if(v.__rt) return;
+          v.__rt=setTimeout(function(){ v.__rt=0; var z=v.play(); if(z&&z.catch) z.catch(function(){}); },260);
         });
       }
     });
@@ -200,6 +207,9 @@ JS = r"""
     if(!a){
       a=new Audio(src); a.preload='auto'; aMap[src]=a;
       a.addEventListener('play',function(){ markPlaying(src,true); });
+      a.addEventListener('playing',function(){
+        var i=pending.indexOf(a); if(i>=0) pending.splice(i,1);
+      });
       a.addEventListener('pause',function(){ markPlaying(src,false); });
       a.addEventListener('ended',function(){ markPlaying(src,false); });
     }
@@ -212,6 +222,30 @@ JS = r"""
       if(a){ try{ a.pause(); }catch(e){} }
     });
   }
+  /* 自动播放被拦：等下一次操作补播，不做"静音假播放"（那样看不出声） */
+  var pending=[];
+  function askForAudio(){
+    if(!pending.length) return;
+    var list=pending.slice(); pending.length=0;
+    list.forEach(function(a){
+      try{ a.muted=false; var p=a.play(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
+    });
+  }
+  function safePlay(a){
+    var p;
+    try{ p=a.play(); }catch(e){ return; }
+    if(!p||!p.catch) return;
+    p.catch(function(err){
+      var n=(err&&err.name)||'';
+      if(n==='NotAllowedError'){
+        if(pending.indexOf(a)<0) pending.push(a);
+        toast('浏览器拦了自动播放：按一下方向键或点一下画面就有声音');
+        return;
+      }
+      if(a.__rt) return;
+      a.__rt=setTimeout(function(){ a.__rt=0; safePlay(a); },260);
+    });
+  }
   function startAudio(el){
     if(staticMode||!SET.aAuto||!el) return;
     [].slice.call(el.querySelectorAll('.ap')).forEach(function(btn){
@@ -219,15 +253,9 @@ JS = r"""
       a.loop=!!SET.aLoop;
       a.volume=Math.max(0,Math.min(1,(SET.aVol||0)/100));
       a.muted=false;
-      if(SET.aCross && !a.paused) return;
-      var p=a.play();
-      if(p&&p.catch){
-        p.catch(function(){
-          a.muted=true; trackMute(a);
-          var q=a.play(); if(q&&q.catch) q.catch(function(){});
-          toast('已静音自动播放，点一下画面即可恢复声音');
-        });
-      }
+      if(SET.aCross && !a.paused && !a.ended) return;
+      try{ if(!SET.aCross || a.ended) a.currentTime=0; }catch(e){}
+      safePlay(a);
     });
   }
   function stopAllMedia(el){ stopVids(el); stopAudio(el); }
@@ -391,7 +419,7 @@ JS = r"""
   }
 
   ['pointerdown','keydown','wheel'].forEach(function(t){
-    document.addEventListener(t, unmuteAll, true);
+    document.addEventListener(t, function(){ unmuteAll(); askForAudio(); }, true);
   });
   document.addEventListener('keydown',function(e){
     if(e.target && e.target.closest && e.target.closest('#panel')) return;
