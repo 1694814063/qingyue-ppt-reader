@@ -196,6 +196,30 @@ JS = r"""
   }
   /* ---------------- 音频 ---------------- */
   var aMap={}, aBtns=[].slice.call(document.querySelectorAll('.ap'));
+  /* 视频一播，把页内音频（背景音乐）压静音；视频停/播完再放开 */
+  var vPlaying=0;
+  function duckAudio(on){
+    Object.keys(aMap).forEach(function(k){ aMap[k].muted=on; });
+  }
+  function vidStart(v){
+    if(v.__ducked) return;
+    v.__ducked=true; vPlaying++;
+    if(vPlaying===1) duckAudio(true);
+  }
+  function vidEnd(v){
+    if(!v.__ducked) return;
+    v.__ducked=false; vPlaying=Math.max(0,vPlaying-1);
+    if(vPlaying===0) setTimeout(function(){ if(vPlaying===0) duckAudio(false); },120);
+  }
+  [].slice.call(document.querySelectorAll('video')).forEach(function(v){
+    v.addEventListener('play',function(){ vidStart(v); });
+    v.addEventListener('playing',function(){ vidStart(v); });
+    v.addEventListener('pause',function(){ vidEnd(v); });
+    v.addEventListener('ended',function(){ vidEnd(v); });
+    v.addEventListener('emptied',function(){ vidEnd(v); });
+  });
+  /* 调试用：外部可查看音频静音状态 */
+  window.__qingyue={audio:aMap, vn:function(){ return vPlaying; }};
   function markPlaying(src,on){
     aBtns.forEach(function(b){
       if(b.getAttribute('data-src')===src) b.classList.toggle('playing',on);
@@ -205,7 +229,8 @@ JS = r"""
     var src=btn&&btn.getAttribute('data-src'); if(!src) return null;
     var a=aMap[src];
     if(!a){
-      a=new Audio(src); a.preload='auto'; aMap[src]=a;
+      a=new Audio(src); a.preload='auto'; aMap[src]=a; a.__src=src;
+      if(vPlaying>0) a.muted=true;
       a.addEventListener('play',function(){ markPlaying(src,true); });
       a.addEventListener('playing',function(){
         var i=pending.indexOf(a); if(i>=0) pending.splice(i,1);
@@ -224,12 +249,18 @@ JS = r"""
   }
   /* 自动播放被拦：等下一次操作补播，不做"静音假播放"（那样看不出声） */
   var pending=[];
-  function askForAudio(){
+  function askForAudio(el){
     if(!pending.length) return;
-    var list=pending.slice(); pending.length=0;
-    list.forEach(function(a){
-      try{ a.muted=false; var p=a.play(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
+    var srcs={};
+    if(el) [].slice.call(el.querySelectorAll('.ap')).forEach(function(b){
+      srcs[b.getAttribute('data-src')]=1;
     });
+    var rest=[];
+    pending.forEach(function(a){
+      if(!srcs[a.__src]){ rest.push(a); return; }
+      try{ a.muted=(vPlaying>0); var p=a.play(); if(p&&p.catch) p.catch(function(){}); }catch(e){}
+    });
+    pending=rest;
   }
   function safePlay(a){
     var p;
@@ -252,7 +283,7 @@ JS = r"""
       var a=audioFor(btn); if(!a) return;
       a.loop=!!SET.aLoop;
       a.volume=Math.max(0,Math.min(1,(SET.aVol||0)/100));
-      a.muted=false;
+      a.muted=(vPlaying>0);
       if(SET.aCross && !a.paused && !a.ended) return;
       try{ if(!SET.aCross || a.ended) a.currentTime=0; }catch(e){}
       safePlay(a);
@@ -337,7 +368,8 @@ JS = r"""
   function go(n,keep){
     if(!slides.length) return;
     n=Math.max(0,Math.min(slides.length-1,n));
-    if(slides[cur]){ stopAllMedia(slides[cur]); slides[cur].classList.remove('on'); }
+    var prevEl=slides[cur];
+    if(prevEl){ stopAllMedia(prevEl); prevEl.classList.remove('on'); }
     cur=n;
     slides[cur].classList.add('on');
     var vp=vpos(cur)||1;
@@ -349,6 +381,11 @@ JS = r"""
     }
     applyTransition(slides[cur]);
     startAllMedia(slides[cur]);
+    /* 刚才被浏览器拦住没播成的音频，趁这次按键/点击的用户手势补播 */
+    if(pending.length){
+      if(prevEl&&SET.aCross) askForAudio(prevEl);
+      askForAudio(slides[cur]);
+    }
     resetSteps();
     if(!keep){ try{ history.replaceState(null,'','#'+(cur+1)+(bare?'?bare=1':'')); }catch(e){} }
     var meta=META[cur];
@@ -419,7 +456,7 @@ JS = r"""
   }
 
   ['pointerdown','keydown','wheel'].forEach(function(t){
-    document.addEventListener(t, function(){ unmuteAll(); askForAudio(); }, true);
+    document.addEventListener(t, function(){ unmuteAll(); }, true);
   });
   document.addEventListener('keydown',function(e){
     if(e.target && e.target.closest && e.target.closest('#panel')) return;

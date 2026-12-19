@@ -202,7 +202,19 @@ def open_reader(html_path, fullscreen=True):
         ]
         for exe in cands:
             if exe and os.path.isfile(exe):
-                args = [exe, "--app=" + url]
+                # 用独立配置目录，保证下面的参数一定生效（浏览器已开着时参数会被忽略）
+                prof = os.path.join(os.path.expanduser("~"), "AppData", "Local",
+                                    "轻阅", "browser")
+                try:
+                    os.makedirs(prof, exist_ok=True)
+                except OSError:
+                    prof = None
+                args = [exe, "--app=" + url,
+                        "--autoplay-policy=no-user-gesture-required",
+                        "--no-first-run", "--no-default-browser-check",
+                        "--disable-features=Translate"]
+                if prof:
+                    args.append("--user-data-dir=" + prof)
                 if fullscreen:
                     args.append("--start-fullscreen")
                 try:
