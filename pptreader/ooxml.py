@@ -1,8 +1,8 @@
+# -*- coding: utf-8 -*-
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# -*- coding: utf-8 -*-
 """pptx 包解析：zip + OOXML，只用标准库，不依赖 Office。"""
 from __future__ import annotations
 

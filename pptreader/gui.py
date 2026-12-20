@@ -1,8 +1,8 @@
+# -*- coding: utf-8 -*-
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# -*- coding: utf-8 -*-
 """图形界面（只用 Python 自带的 Tkinter，不依赖任何第三方库）。"""
 from __future__ import annotations
 

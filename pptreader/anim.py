@@ -1,8 +1,8 @@
+# -*- coding: utf-8 -*-
 # This Source Code Form is subject to the terms of the Mozilla Public
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# -*- coding: utf-8 -*-
 """解析 p:transition（页面切换）与 p:timing（元素动画）。
 
 只做"放映能看到"的部分：切换用 CSS 动画近似，元素入场按点击次序分步出现。
