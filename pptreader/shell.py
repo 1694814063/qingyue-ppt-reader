@@ -1,3 +1,7 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
 # -*- coding: utf-8 -*-
 """生成阅读器外壳：HTML + CSS + 翻页 / 放映 / 动画脚本。"""
 from __future__ import annotations
