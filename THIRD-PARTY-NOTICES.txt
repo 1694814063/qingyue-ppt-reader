@@ -1,0 +1,52 @@
+轻阅 · PPT 阅读器 —— 第三方组件声明
+=====================================
+
+本程序（源码与 轻阅.exe）由 1694814063 编写，以 GNU AGPL-3.0 发布，
+完整条款见同目录下的 LICENSE 文件。
+
+用 PyInstaller 打包成 轻阅.exe 后，二进制里还包含下列第三方组件，
+它们各自的授权条款如下，分发本程序时应一并保留本文件。
+
+1) Python 解释器
+   Copyright © 2001-2026 Python Software Foundation. All rights reserved.
+   许可证：PSF License Agreement
+   全文：https://docs.python.org/3/license.html
+   说明：允许自由使用、修改、再分发，再分发时需保留本版权与许可声明。
+
+2) Tcl/Tk（Tkinter 依赖的图形库运行时）
+   Copyright © 1987-2026 Regents of the University of California,
+   Sun Microsystems, Inc., Scriptics Corporation, and other parties.
+   许可证：Tcl/Tk License（BSD 风格）
+   全文：https://www.tcl.tk/software/tcltk/license.html
+
+3) PyInstaller（打包工具，仅其 bootloader 被嵌入 EXE）
+   Copyright © 2010-2026 PyInstaller Development Team
+   许可证：GPL-2.0-or-later WITH Bootloader-exception
+   全文：https://github.com/pyinstaller/pyinstaller/blob/develop/COPYING.txt
+   说明：该例外条款明确允许用 bootloader 打包并分发任意许可证（含专有）的应用程序，
+        因此本程序的 AGPL-3.0 授权不受其影响。
+
+4) zlib、expat、OpenSSL 等随 Python 一起分发的系统库
+   各自条款见 Python 安装目录下的 LICENSE.txt。
+
+本项目源码不依赖任何第三方 Python 包：PPTX 解析（zipfile + xml）、
+版式渲染、放映外壳、GUI（tkinter）全部自行实现，没有引入 python-pptx、
+Pillow、lxml、Qt 等外部库。
+
+------------------------------------
+字体说明（重要）
+------------------------------------
+本程序本身不分发任何字体。转换时若勾选「内置字体」，程序会读取你电脑上
+已安装的字体（或 PPT 内嵌的字体），把字体数据写进生成的 HTML。
+这些字体仍受其原始授权约束：
+
+· 微软雅黑、宋体、黑体、楷体、等线等：随 Windows 授权，仅限在本机使用；
+· 华文系列、方正系列、汉仪系列等：商业字体，需单独购买授权；
+· 思源黑体／思源宋体／Noto／霞鹜文楷／文泉驿／阿里巴巴普惠体等：开源或
+  厂商明确允许免费商用与再分发。
+
+所以：生成的文件自己放映没问题；一旦公开传播（发网盘、传学校网站、
+放进公开演示），传播者就在分发字体文件。要对外发布，请在软件里勾选
+「只嵌可自由分发的字体」，或取消「内置字体」让对方的电脑用自己的字体渲染。
+
+Copyright © 2026 1694814063

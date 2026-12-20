@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+# 轻阅 · PPT 阅读器 —— 把 PPTX 转成双击即放映的离线 HTML
+# Copyright © 2026 1694814063
+#
+# 本程序是自由软件：你可以依据自由软件基金会发布的 GNU Affero 通用公共许可证
+# 第 3 版（或你选择的任何更新版本）重新分发和／或修改它。本程序按“原样”提供，
+# 不附带任何担保；甚至不附带适销性或特定用途适用性的默示担保。详见 LICENSE。
+# 完整条款：<https://www.gnu.org/licenses/agpl-3.0.html>
 
 """字体：优先用 PPT 内嵌字体，其次从本机同名字体补齐，生成 @font-face。"""
 from __future__ import annotations
@@ -21,6 +25,22 @@ COMMON = {
     "times new roman", "tahoma", "verdana", "segoe ui", "courier new",
     "georgia", "trebuchet ms", "cambria", "consolas", "century gothic",
     "arial black", "impact", "comic sans ms", "wingdings", "symbol",
+}
+
+# 可以随生成文件一起分发的自由字体（开源或厂商明确允许免费商用/再分发）。
+# 只在「仅嵌入可自由分发的字体」模式下生效，用于对外传播的场景。
+FREE_FONTS = {
+    "思源黑体", "source han sans", "source han sans cn", "source han sans sc",
+    "思源宋体", "source han serif", "source han serif sc",
+    "noto sans", "noto sans sc", "noto sans cjk", "noto serif", "noto serif sc",
+    "noto sans cjk sc", "noto serif cjk sc",
+    "霞鹜文楷", "lxgw wenkai", "lxgw wenkai screen", "霞鹜新晰黑",
+    "文泉驿", "wenquanyi", "wenquanyi micro hei", "文泉驿微米黑", "文泉驿正黑",
+    "得意黑", "smiley sans", "更纱黑体", "sarasa gothic", "sarasa ui sc",
+    "阿里巴巴普惠体", "alibaba pu hui ti",
+    "harmonyos sans", "鸿蒙字体", "misans", "mi sans", "oppo sans",
+    "jetbrains mono", "fira code", "source code pro", "noto mono",
+    "dejavu sans", "dejavu serif", "liberation sans", "liberation serif",
 }
 
 # 中文名 <-> 英文名（本机字体表只登记英文名时用得上）
@@ -65,6 +85,28 @@ def is_common(name):
     for zh, en in ZH2EN.items():
         if base == _norm(zh) or base == _norm(en):
             return True
+    return False
+
+
+def is_free(name):
+    """字体本身是否允许随生成文件分发（开源或厂商免费商用授权）。
+
+    只做「去空格后全等」，英文名另允许前缀包含，避免「宋体」被
+    「思源宋体」这类子串误判成可自由分发。
+    """
+    for key in (_norm(name), _strip_style(name)):
+        k = key.replace(" ", "")
+        if not k:
+            continue
+        for free in FREE_FONTS:
+            f = free.replace(" ", "")
+            if not f:
+                continue
+            if k == f:
+                return True
+            if k.isascii() and f.isascii() and min(len(k), len(f)) >= 6:
+                if k.startswith(f) or f.startswith(k):
+                    return True
     return False
 
 
@@ -167,15 +209,20 @@ class FontBook:
     """收集字体并生成 @font-face。"""
 
     def __init__(self, pkg, out_dir, enabled=True, single_limit=26 * 1024 * 1024,
-                 total_limit=160 * 1024 * 1024, mode="multi"):
+                 total_limit=160 * 1024 * 1024, mode="multi", policy="all"):
         self.pkg = pkg
         self.out = out_dir
         self.enabled = enabled
+        # policy: all = 本机有什么嵌什么（自用）；free = 只嵌可自由分发的字体（对外传播）
+        self.policy = "all" if policy not in ("all", "free", "off") else policy
+        if self.policy == "off":
+            self.enabled = False
         self.single_limit = single_limit
         self.total_limit = total_limit
         self.mode = mode
         self.css = []
         self.embedded = {}      # 小写名 -> 实际 family 名（用于替换 font-family）
+        self.skipped = []       # 因授权未嵌入的字体名
         self.used = 0
         self.warnings = []
         self._sys = None
@@ -192,6 +239,12 @@ class FontBook:
         if not self.enabled or not low or low in self._done:
             return self.embedded.get(low)
         self._done.add(low)
+        if self.policy == "free" and not is_free(name):
+            # 商业字体（微软雅黑、华文、方正等）的授权不允许随文件分发，
+            # 这类只写字体名，让看的人用自己的字体渲染。
+            if name not in self.skipped:
+                self.skipped.append(name)
+            return None
         if self.used >= self.total_limit:
             return None
         data, kind, src = None, None, ""

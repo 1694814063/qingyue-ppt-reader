@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+# 轻阅 · PPT 阅读器 —— 把 PPTX 转成双击即放映的离线 HTML
+# Copyright © 2026 1694814063
+#
+# 本程序是自由软件：你可以依据自由软件基金会发布的 GNU Affero 通用公共许可证
+# 第 3 版（或你选择的任何更新版本）重新分发和／或修改它。本程序按“原样”提供，
+# 不附带任何担保；甚至不附带适销性或特定用途适用性的默示担保。详见 LICENSE。
+# 完整条款：<https://www.gnu.org/licenses/agpl-3.0.html>
 
 """转换流水线：pptx -> 可放映的 HTML。"""
 from __future__ import annotations
@@ -67,7 +71,8 @@ def _doc_title(pkg, path):
 
 def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             media_limit_mb=40, progress=None, open_after=False,
-            with_hidden=False, autoplay=True, audio_autoplay=False):
+            with_hidden=False, autoplay=True, audio_autoplay=False,
+            font_policy="all"):
     t0 = time.time()
     r = Result()
     say = progress or (lambda *a, **k: None)
@@ -127,7 +132,8 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             except Exception:
                 notes.append("")
 
-        fb = FontBook(pkg, out_dir, enabled=embed_fonts, mode=mode)
+        fb = FontBook(pkg, out_dir, enabled=embed_fonts, mode=mode,
+                      policy=font_policy)
         picked = []
         for low, name in sorted(rd.used_fonts.items()):
             if is_common(name):
@@ -136,6 +142,10 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
                 picked.append(name)
         r.fonts = picked
         r.warnings = list(rd.warnings) + list(fb.warnings)
+        if fb.skipped:
+            r.warnings.append("为遵守字体授权，未内置：%s（这类字体只能在本机放映时用，"
+                              "生成的文件要公开传播请接受字形略有差异）"
+                              % "、".join(fb.skipped))
 
         if r.hidden:
             r.warnings.append("已跳过 %d 页隐藏幻灯片（和 PowerPoint 放映时一致）" % r.hidden)

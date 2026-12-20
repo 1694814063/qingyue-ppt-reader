@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+# 轻阅 · PPT 阅读器 —— 把 PPTX 转成双击即放映的离线 HTML
+# Copyright © 2026 1694814063
+#
+# 本程序是自由软件：你可以依据自由软件基金会发布的 GNU Affero 通用公共许可证
+# 第 3 版（或你选择的任何更新版本）重新分发和／或修改它。本程序按“原样”提供，
+# 不附带任何担保；甚至不附带适销性或特定用途适用性的默示担保。详见 LICENSE。
+# 完整条款：<https://www.gnu.org/licenses/agpl-3.0.html>
 
 """图形界面（只用 Python 自带的 Tkinter，不依赖任何第三方库）。"""
 from __future__ import annotations
@@ -30,6 +34,7 @@ class App:
         self.out = tk.StringVar()
         self.single = tk.BooleanVar(value=False)
         self.embed_fonts = tk.BooleanVar(value=True)
+        self.free_only = tk.BooleanVar(value=False)
         self.with_hidden = tk.BooleanVar(value=False)
         self.autoplay = tk.BooleanVar(value=True)
         self.audio_autoplay = tk.BooleanVar(value=False)
@@ -85,6 +90,10 @@ class App:
                        variable=self.embed_fonts, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
             anchor="w", padx=12, pady=(8, 0))
+        tk.Checkbutton(opt, text="只嵌可自由分发的字体（生成的文件可公开传，字形略有差异）",
+                       variable=self.free_only, bg=BG,
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
+            anchor="w", padx=12, pady=(2, 0))
         tk.Checkbutton(opt, text="单文件 HTML（图片视频字全都塞进一个文件，方便拷走）",
                        variable=self.single, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
@@ -188,11 +197,14 @@ class App:
 
     def _work(self, path, out, open_after):
         try:
+            policy = ("off" if not self.embed_fonts.get()
+                      else ("free" if self.free_only.get() else "all"))
             r = core.convert(path, out, single=self.single.get(),
                              embed_fonts=self.embed_fonts.get(),
                              with_hidden=self.with_hidden.get(),
                              autoplay=self.autoplay.get(),
                              audio_autoplay=self.audio_autoplay.get(),
+                             font_policy=policy,
                              progress=lambda t: self.root.after(0, self.say, t))
             self.root.after(0, self._done, r, out, open_after)
         except Exception as exc:

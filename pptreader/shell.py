@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+# 轻阅 · PPT 阅读器 —— 把 PPTX 转成双击即放映的离线 HTML
+# Copyright © 2026 1694814063
+#
+# 本程序是自由软件：你可以依据自由软件基金会发布的 GNU Affero 通用公共许可证
+# 第 3 版（或你选择的任何更新版本）重新分发和／或修改它。本程序按“原样”提供，
+# 不附带任何担保；甚至不附带适销性或特定用途适用性的默示担保。详见 LICENSE。
+# 完整条款：<https://www.gnu.org/licenses/agpl-3.0.html>
 
 """生成阅读器外壳：HTML + CSS + 翻页 / 放映 / 动画脚本。"""
 from __future__ import annotations
@@ -671,6 +675,7 @@ def build_html(title, slides_html, fontface_css="", notes=None, meta=None,
         '<div id="hint">这个文件里没有可显示的幻灯片。<br>'
         '如果它是 ppt（老格式），请先用 PowerPoint 另存为 pptx。</div>')
     return """<!DOCTYPE html>
+<!-- 本文件由「轻阅 · PPT 阅读器」生成 · AGPL-3.0 · github.com/1694814063/qingyue-ppt-reader -->
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
