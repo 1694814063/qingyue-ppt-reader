@@ -656,7 +656,7 @@ PANEL = """<button id="gear" title="设置（S）">⚙</button>
 
 def build_html(title, slides_html, fontface_css="", notes=None, meta=None,
                width=960, height=540, hidden=None, autoplay=True,
-               audio_autoplay=False):
+               audio_autoplay=False, notice=True):
     notes = notes or []
     hidden = hidden or [False] * len(slides_html)
     meta = meta or []
@@ -674,9 +674,11 @@ def build_html(title, slides_html, fontface_css="", notes=None, meta=None,
     body = "".join(parts) if total else (
         '<div id="hint">这个文件里没有可显示的幻灯片。<br>'
         '如果它是 ppt（老格式），请先用 PowerPoint 另存为 pptx。</div>')
+    banner = "" if not notice else (
+        "<!-- 本文件由「轻阅 · PPT 阅读器」生成 · AGPL-3.0 · "
+        "github.com/1694814063/qingyue-ppt-reader -->\n")
     return """<!DOCTYPE html>
-<!-- 本文件由「轻阅 · PPT 阅读器」生成 · AGPL-3.0 · github.com/1694814063/qingyue-ppt-reader -->
-<html lang="zh-CN"><head><meta charset="utf-8">
+{banner}<html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
 <style>{fontface}{css}</style></head>
@@ -695,7 +697,7 @@ def build_html(title, slides_html, fontface_css="", notes=None, meta=None,
 <script>window.__W__={w};window.__H__={h};window.__NOTES__={notes};
 window.__META__={meta};window.__SET__={setv};</script>
 <script>{js}</script>
-</body></html>""".format(title=title.replace("<", "&lt;"),
+</body></html>""".format(banner=banner, title=title.replace("<", "&lt;"),
                          fontface=fontface_css, css=CSS, body=body,
                          total=(len([x for x in hidden if not x]) or total),
                          setv=json.dumps({"vAuto": 1 if autoplay else 0,

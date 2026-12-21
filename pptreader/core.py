@@ -72,7 +72,7 @@ def _doc_title(pkg, path):
 def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             media_limit_mb=40, progress=None, open_after=False,
             with_hidden=False, autoplay=True, audio_autoplay=False,
-            font_policy="all"):
+            font_policy="all", notice=True):
     t0 = time.time()
     r = Result()
     say = progress or (lambda *a, **k: None)
@@ -159,7 +159,8 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
                                 notes=notes, meta=metas,
                                 width=width, height=height,
                                 autoplay=autoplay,
-                                audio_autoplay=audio_autoplay)
+                                audio_autoplay=audio_autoplay,
+                                notice=notice)
         r.anim_pages = anim_pages
         r.anim_steps = step_total
         html_path = os.path.join(out_dir, "index.html")

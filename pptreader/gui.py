@@ -35,6 +35,7 @@ class App:
         self.single = tk.BooleanVar(value=False)
         self.embed_fonts = tk.BooleanVar(value=True)
         self.free_only = tk.BooleanVar(value=False)
+        self.no_notice = tk.BooleanVar(value=False)
         self.with_hidden = tk.BooleanVar(value=False)
         self.autoplay = tk.BooleanVar(value=True)
         self.audio_autoplay = tk.BooleanVar(value=False)
@@ -92,6 +93,10 @@ class App:
             anchor="w", padx=12, pady=(8, 0))
         tk.Checkbutton(opt, text="只嵌可自由分发的字体（生成的文件可公开传，字形略有差异）",
                        variable=self.free_only, bg=BG,
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
+            anchor="w", padx=12, pady=(2, 0))
+        tk.Checkbutton(opt, text="生成的 HTML 里不写来源声明（自己用）",
+                       variable=self.no_notice, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
             anchor="w", padx=12, pady=(2, 0))
         tk.Checkbutton(opt, text="单文件 HTML（图片视频字全都塞进一个文件，方便拷走）",
@@ -205,6 +210,7 @@ class App:
                              autoplay=self.autoplay.get(),
                              audio_autoplay=self.audio_autoplay.get(),
                              font_policy=policy,
+                             notice=not self.no_notice.get(),
                              progress=lambda t: self.root.after(0, self.say, t))
             self.root.after(0, self._done, r, out, open_after)
         except Exception as exc:
