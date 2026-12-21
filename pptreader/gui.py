@@ -21,6 +21,21 @@ BG = "#f6f7f9"
 ACCENT = "#2b6cf6"
 
 
+def is_self_use():
+    """程序同目录放了「自用」或 selfuse.txt 时，默认不写来源信息。
+
+    这样同一份代码放两个文件夹即可：发布用的不带标记文件（照常写来源），
+    自己用的放一个空文件「自用」，生成的 HTML 就干干净净。
+    """
+    import sys
+    base = os.path.dirname(os.path.abspath(
+        sys.executable if getattr(sys, "frozen", False) else __file__))
+    for name in ("自用", "自用.txt", "selfuse.txt"):
+        if os.path.exists(os.path.join(base, name)):
+            return True
+    return False
+
+
 def default_out(pptx):
     base = os.path.splitext(os.path.basename(pptx))[0]
     parent = os.path.dirname(os.path.abspath(pptx))
@@ -35,7 +50,7 @@ class App:
         self.single = tk.BooleanVar(value=False)
         self.embed_fonts = tk.BooleanVar(value=True)
         self.free_only = tk.BooleanVar(value=False)
-        self.no_notice = tk.BooleanVar(value=False)
+        self.no_notice = tk.BooleanVar(value=is_self_use())
         self.with_hidden = tk.BooleanVar(value=False)
         self.autoplay = tk.BooleanVar(value=True)
         self.audio_autoplay = tk.BooleanVar(value=False)
@@ -95,7 +110,7 @@ class App:
                        variable=self.free_only, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
             anchor="w", padx=12, pady=(2, 0))
-        tk.Checkbutton(opt, text="生成的 HTML 里不写来源声明（自己用）",
+        tk.Checkbutton(opt, text="生成的 HTML 里不写来源信息（自己用）",
                        variable=self.no_notice, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
             anchor="w", padx=12, pady=(2, 0))

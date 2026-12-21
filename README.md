@@ -195,4 +195,18 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 欢迎开 Issue 报问题。提 PR 前请先看 [CONTRIBUTING.md](CONTRIBUTING.md)——
 代码贡献需要同意「以 AGPL-3.0 授权，并允许作者在其他许可下再许可」。
 
+### 来源信息藏在哪
+
+生成的 HTML 里只留一行元信息：
+
+```html
+<meta name="generator" content="轻阅 · PPT 阅读器 · AGPL-3.0 · github.com/1694814063/qingyue-ppt-reader">
+```
+
+和 Word、Excalidraw 导出文件里的 generator 标记一样，属于常规元信息：
+页面完全看不见、不影响任何渲染，只有查看网页源码时才看得到。
+
+自己用不想留：勾选「生成的 HTML 里不写来源信息」，或者在程序同目录放一个空文件 `自用`
+（`selfuse.txt` 也行），程序启动时就会默认勾上，生成的 HTML 从 `<!DOCTYPE html>` 直接到正文。
+
 Copyright © 2026 1694814063

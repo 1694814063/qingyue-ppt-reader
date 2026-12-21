@@ -674,12 +674,14 @@ def build_html(title, slides_html, fontface_css="", notes=None, meta=None,
     body = "".join(parts) if total else (
         '<div id="hint">这个文件里没有可显示的幻灯片。<br>'
         '如果它是 ppt（老格式），请先用 PowerPoint 另存为 pptx。</div>')
+    # 来源信息写成 <meta name="generator">：和 Word、Excalidraw 等工具一样是常规元信息，
+    # 页面上完全看不见，也不影响任何渲染；只有查看源码时才看得到。
     banner = "" if not notice else (
-        "<!-- 本文件由「轻阅 · PPT 阅读器」生成 · AGPL-3.0 · "
-        "github.com/1694814063/qingyue-ppt-reader -->\n")
+        '<meta name="generator" content="轻阅 · PPT 阅读器 · AGPL-3.0 · '
+        'github.com/1694814063/qingyue-ppt-reader">\n')
     return """<!DOCTYPE html>
-{banner}<html lang="zh-CN"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN"><head><meta charset="utf-8">
+{banner}<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
 <style>{fontface}{css}</style></head>
 <body>
