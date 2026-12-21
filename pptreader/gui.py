@@ -28,11 +28,15 @@ def is_self_use():
     自己用的放一个空文件「自用」，生成的 HTML 就干干净净。
     """
     import sys
-    base = os.path.dirname(os.path.abspath(
-        sys.executable if getattr(sys, "frozen", False) else __file__))
-    for name in ("自用", "自用.txt", "selfuse.txt"):
-        if os.path.exists(os.path.join(base, name)):
-            return True
+    if getattr(sys, "frozen", False):
+        dirs = [os.path.dirname(os.path.abspath(sys.executable))]
+    else:
+        here = os.path.dirname(os.path.abspath(__file__))
+        dirs = [here, os.path.dirname(here)]
+    for base in dirs:
+        for name in ("自用", "自用.txt", "selfuse.txt"):
+            if os.path.exists(os.path.join(base, name)):
+                return True
     return False
 
 
