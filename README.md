@@ -123,6 +123,14 @@ powershell -ExecutionPolicy Bypass -File 打包EXE.ps1
 生成的 `dist\轻阅.exe` 是单文件，可以拷给没装 Python 的电脑，双击即用。
 （作者这边用的是 Python 3.14 + PyInstaller 6.22，体积约 13MB。）
 
+**正式发布的产物形态**：从 v2.0.0 起，每个版本都出两个——
+
+- `轻阅-vX.Y.Z-安装程序.exe`：onedir 文件夹 + Inno Setup 安装包，装一次长期用（默认推荐）；
+- `轻阅-vX.Y.Z-便携版.zip`：同一个文件夹打成 zip，解压即用，不写注册表、免管理员权限
+  （机房、教室电脑用这个）。
+
+轻量单文件版作为可选产物继续提供。两个必发产物同源同版本，配置统一放 `%APPDATA%\轻阅\`。
+
 仓库还带了 GitHub Actions（`.github/workflows/build-exe.yml`），推 `v*` tag 时会在
 Windows runner 上自动打一个 exe 挂到 Release，也可以在 Actions 页手动触发。
 
@@ -226,13 +234,13 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 
 | 版本 | 内容 |
 |---|---|
-| `v2.0.0` | 笔迹批注 + 荧光笔（12 色、线宽 3 档） |
+| `v2.0.0` | 笔迹批注 + 荧光笔（12 色、线宽 3 档）；**发布形态改为「安装包 + 便携版」两个产物** |
 | `v2.5.0` | 翻页按键可换到左/右，滑动换页（设置里开关） |
 | `v2.7.0` | 快速选页栏，隐藏页不显示，缩略图预览 |
 | `v2.7.5` | 选页栏开关 |
 | `v3.0.0` | 表格自绘 + 图表/艺术字转图（可选，需本机 PowerPoint） |
 | `v3.2.0` | EXE 内查看与简易编辑（拖动、改文字，旁挂 `edits.json`） |
-| `v4.0.0` | PPT 转视频，三种引擎自选（PowerPoint 导出 / HTML 录帧 / 静态快速）；内置 ffmpeg，发布形态改为安装器 + 便携 zip（保留轻量单文件）；转换前确认是否播完再跳，背景音频跨页连续 |
+| `v4.0.0` | PPT 转视频，三种引擎自选（PowerPoint 导出 / HTML 录帧 / 静态快速）；ffmpeg 打进安装包与便携版；转换前确认是否播完再跳，背景音频跨页连续 |
 
 每个版本发布前都要过一遍 ROADMAP 里的「防崩总则」：新功能带开关、失败只降级不抛异常、
 老 HTML 仍能打开、不碰已验证的音视频链路、真实课件全页跑一遍、保留上一版 exe。
@@ -377,6 +385,15 @@ powershell -ExecutionPolicy Bypass -File 打包EXE.ps1
 The result, `dist\轻阅.exe`, is a single file you can copy to any PC without Python.
 (The author builds with Python 3.14 + PyInstaller 6.22; about 13 MB.)
 
+**Shipping format from v2.0.0 on** — every release ships two builds:
+
+- `轻阅-vX.Y.Z-安装程序.exe` — onedir folder wrapped in an Inno Setup installer (recommended);
+- `轻阅-vX.Y.Z-便携版.zip` — the same folder zipped, no registry writes, no admin rights
+  (use this on locked-down school machines).
+
+The lightweight single-file exe remains as an optional third build. Both required builds come from
+the same source and version; settings live in `%APPDATA%\轻阅\`.
+
 The repo also ships a GitHub Actions workflow (`.github/workflows/build-exe.yml`) that builds the exe
 on a Windows runner when a `v*` tag is pushed, or manually from the Actions tab.
 
@@ -495,13 +512,13 @@ The construction plan for upcoming versions is in [ROADMAP.md](ROADMAP.md); scop
 
 | Version | Content |
 |---|---|
-| `v2.0.0` | Ink annotation + highlighter (12 colors, 3 widths) |
+| `v2.0.0` | Ink annotation + highlighter (12 colors, 3 widths); **distribution switches to installer + portable build** |
 | `v2.5.0` | Paging buttons dockable left/right, swipe to change slides (toggle in settings) |
 | `v2.7.0` | Quick slide picker, hidden slides excluded, thumbnail preview |
 | `v2.7.5` | Toggle for the slide picker |
 | `v3.0.0` | Self-drawn tables + charts/WordArt exported as images (optional, needs local PowerPoint) |
 | `v3.2.0` | In-exe viewing with simple editing (drag, edit text, side-car `edits.json`) |
-| `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); bundled ffmpeg, distribution moves to installer + portable zip (lightweight single exe kept); confirm "wait for media to finish" before converting, background audio continues across slides |
+| `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); ffmpeg bundled into the installer and the portable build; confirm "wait for media to finish" before converting, background audio continues across slides |
 
 Every release must pass the "don't break it" rules in ROADMAP: new features get switches, failures
 degrade instead of raising, old HTML still opens, the verified audio/video paths stay untouched, a
