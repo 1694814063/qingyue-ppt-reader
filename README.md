@@ -214,8 +214,9 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 和 Word、Excalidraw 导出文件里的 generator 标记一样，属于常规元信息：
 页面完全看不见、不影响任何渲染，只有查看网页源码时才看得到。
 
-这一行是**固定写入**的，转换界面里没有开关可以关掉它——AGPL-3.0 第 5 条要求分发时
-标明作品的来源与许可，这是最低限度的合规做法，也方便拿到文件的人找回项目主页。
+这一行是**固定写入**的：转换界面上有一行灰掉的勾选项提示「生成的文件会写入来源信息
+（AGPL-3.0 要求，不可关闭）」，默认打勾、点不动，没有任何办法取消——AGPL-3.0 第 5 条要求
+分发时标明作品的来源与许可，这是最低限度的合规做法，也方便拿到文件的人找回项目主页。
 
 ## 更新路线图
 
@@ -477,9 +478,11 @@ Generated HTML carries exactly one piece of metadata:
 Like the generator tag in files exported by Word or Excalidraw, it is ordinary metadata: invisible on
 the page, no effect on rendering, visible only when viewing source.
 
-This line is **always written**; there is no switch in the GUI to turn it off. AGPL-3.0 section 5
-requires marking the origin and license when distributing the work — this is the minimum compliance
-step, and it also lets anyone who receives a file find the project.
+This line is **always written**. The conversion window shows it as a greyed-out, pre-checked
+statement — "generated files include the origin notice (required by AGPL-3.0, cannot be turned off)" —
+that cannot be clicked or cleared. AGPL-3.0 section 5 requires marking the origin and license when
+distributing the work; this is the minimum compliance step, and it also lets anyone who receives a
+file find the project.
 
 ## Roadmap
 
