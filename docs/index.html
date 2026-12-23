@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="轻阅 · PPT 阅读器 · AGPL-3.0 · github.com/1694814063/qingyue-ppt-reader">
+<title>轻阅 · 把 PPT 变成双击就能放的网页</title>
+<meta name="description" content="轻阅是一个轻量 PPT 阅读器：把 .pptx 转成离线 HTML，双击就放映。不用装 Office，不用装 Python，不用联网。">
+<style>
+  :root{
+    --bg:#08090b; --bg2:#0e1013; --card:#12151a; --line:#22262e;
+    --tx:#e8ecf3; --tx2:#98a2b3; --tx3:#6b7480;
+    --ac:#5b8cff; --ac2:#4ce0c3; --warn:#f0b429;
+    --max:1120px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--tx);
+    font-family:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+    line-height:1.7; -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+  .en{display:none}
+  body.lang-en .zh{display:none}
+  body.lang-en .en{display:inline}
+
+  /* ---------- 顶部导航 ---------- */
+  header{
+    position:sticky;top:0;z-index:50;
+    background:rgba(8,9,11,.78); backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  nav{display:flex;align-items:center;gap:28px;height:62px}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:700;letter-spacing:.5px}
+  .logo i{
+    width:22px;height:22px;border-radius:6px;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--ac),var(--ac2));
+    font-style:normal;font-size:12px;color:#07080a;font-weight:800;
+  }
+  nav .links{display:flex;gap:22px;margin-left:auto;font-size:14px;color:var(--tx2)}
+  nav .links a:hover{color:var(--tx)}
+  .btn{
+    display:inline-flex;align-items:center;gap:7px;border-radius:9px;
+    padding:8px 15px;font-size:14px;border:1px solid var(--line);
+    background:var(--card);cursor:pointer;transition:.18s;white-space:nowrap;
+  }
+  .btn:hover{border-color:#3a4150;transform:translateY(-1px)}
+  .btn.primary{
+    background:linear-gradient(135deg,var(--ac),#7aa2ff);border-color:transparent;
+    color:#06070a;font-weight:700;
+  }
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn.ghost{background:transparent}
+  .lang{font-size:13px;color:var(--tx2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;background:transparent}
+  @media(max-width:860px){ nav .links{display:none} }
+
+  /* ---------- Hero ---------- */
+  .hero{position:relative;padding:86px 0 64px;overflow:hidden}
+  .hero:before{
+    content:"";position:absolute;inset:-40% -10% auto -10%;height:620px;
+    background:radial-gradient(50% 50% at 50% 50%,rgba(91,140,255,.20),transparent 70%);
+    pointer-events:none;
+  }
+  .hero .wrap{position:relative}
+  .pill{
+    display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--tx2);
+    border:1px solid var(--line);border-radius:999px;padding:5px 13px;background:rgba(18,21,26,.7);
+  }
+  .pill b{color:var(--ac2);font-weight:600}
+  h1{
+    font-size:clamp(34px,5.6vw,58px);line-height:1.18;margin:22px 0 0;
+    letter-spacing:-.02em;font-weight:800;
+  }
+  h1 em{
+    font-style:normal;
+    background:linear-gradient(100deg,var(--ac),var(--ac2));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lede{margin:20px 0 0;font-size:17px;color:var(--tx2);max-width:640px}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px;align-items:center}
+  .cta .note{font-size:12.5px;color:var(--tx3)}
+  .meta{display:flex;flex-wrap:wrap;gap:26px;margin-top:44px;padding-top:26px;border-top:1px solid var(--line)}
+  .meta div{min-width:110px}
+  .meta b{display:block;font-size:21px;letter-spacing:-.01em}
+  .meta span{font-size:12.5px;color:var(--tx3)}
+
+  /* ---------- 模拟窗口 ---------- */
+  .mock{
+    margin-top:54px;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    background:linear-gradient(180deg,#101318,#0b0d10);
+    box-shadow:0 30px 80px -40px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.02) inset;
+  }
+  .mock .bar{display:flex;align-items:center;gap:7px;padding:10px 14px;border-bottom:1px solid var(--line);background:#0c0e12}
+  .mock .dot{width:10px;height:10px;border-radius:50%;background:#2a2f38}
+  .mock .url{margin-left:10px;font-size:12px;color:var(--tx3);font-family:ui-monospace,Menlo,Consolas,monospace}
+  .stage{aspect-ratio:16/9;position:relative;background:#fff;color:#1b2230;padding:clamp(18px,4%,46px)}
+  .stage .kicker{font-size:clamp(9px,1.3vw,13px);letter-spacing:.22em;color:#2b6cf6;font-weight:700}
+  .stage h3{font-size:clamp(18px,3.4vw,40px);margin:.5em 0 .35em;letter-spacing:-.02em;line-height:1.25}
+  .stage p{font-size:clamp(9px,1.15vw,14px);color:#5b6472;max-width:70%}
+  .stage .swatch{position:absolute;right:5%;top:12%;width:34%;aspect-ratio:4/3;border-radius:8px;
+    background:linear-gradient(135deg,#2b6cf6,#4ce0c3);opacity:.16}
+  .stage .foot{position:absolute;left:clamp(18px,4%,46px);bottom:8%;display:flex;gap:8px}
+  .stage .foot i{font-style:normal;font-size:clamp(8px,.95vw,11px);border:1px solid #dfe4ec;color:#6b7480;border-radius:999px;padding:2px 9px}
+
+  /* ---------- 通用区块 ---------- */
+  section{padding:74px 0;border-top:1px solid var(--line)}
+  .sub{font-size:12.5px;letter-spacing:.18em;color:var(--ac2);font-weight:700;text-transform:uppercase}
+  h2{font-size:clamp(23px,3.2vw,33px);margin:10px 0 8px;letter-spacing:-.015em}
+  .desc{color:var(--tx2);margin:0 0 34px;max-width:660px}
+
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media(max-width:900px){ .grid{grid-template-columns:1fr 1fr} }
+  @media(max-width:620px){ .grid{grid-template-columns:1fr} }
+  .card{
+    border:1px solid var(--line);border-radius:13px;padding:22px;background:var(--card);
+    transition:.2s;
+  }
+  .card:hover{border-color:#333a47;transform:translateY(-2px)}
+  .card .ico{
+    width:30px;height:30px;border-radius:8px;display:grid;place-items:center;margin-bottom:14px;
+    background:rgba(91,140,255,.12);color:var(--ac);
+  }
+  .card h4{margin:0 0 7px;font-size:15.5px}
+  .card p{margin:0;font-size:13.5px;color:var(--tx2);line-height:1.65}
+
+  /* ---------- 表格 ---------- */
+  .tbl{width:100%;border-collapse:collapse;font-size:13.8px;overflow:hidden;border-radius:12px}
+  .tbl th,.tbl td{padding:13px 14px;text-align:left;border-bottom:1px solid var(--line)}
+  .tbl th{color:var(--tx3);font-weight:600;font-size:12.5px;letter-spacing:.04em;background:#0b0d11}
+  .tbl td:first-child{color:var(--tx2)}
+  .tbl .hi{color:var(--tx);font-weight:600}
+  .tbl .yes{color:var(--ac2)}
+  .tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+
+  /* ---------- FAQ ---------- */
+  details{border-bottom:1px solid var(--line);padding:15px 0}
+  details summary{cursor:pointer;list-style:none;font-size:15px;display:flex;justify-content:space-between;gap:14px}
+  details summary::-webkit-details-marker{display:none}
+  details summary:after{content:"+";color:var(--tx3);font-weight:400}
+  details[open] summary:after{content:"−"}
+  details p{margin:11px 0 0;color:var(--tx2);font-size:14px}
+
+  /* ---------- 页脚 ---------- */
+  footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--tx3);font-size:13px}
+  footer .row{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between}
+  footer a:hover{color:var(--tx)}
+  .warnbox{
+    border:1px solid rgba(240,180,41,.28);background:rgba(240,180,41,.06);
+    border-radius:12px;padding:16px 18px;font-size:13.5px;color:#d9c79a;margin-bottom:30px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <nav class="wrap">
+    <a class="logo" href="#top"><i>阅</i>轻阅</a>
+    <div class="links">
+      <a href="#what"><span class="zh">它能做什么</span><span class="en">What it does</span></a>
+      <a href="#why"><span class="zh">和别的方式比</span><span class="en">Compare</span></a>
+      <a href="#needs"><span class="zh">环境要求</span><span class="en">Requirements</span></a>
+      <a href="#faq">FAQ</a>
+    </div>
+    <button class="lang" id="lang">EN</button>
+    <a class="btn ghost" href="https://github.com/1694814063/qingyue-ppt-reader" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<!-- ===== Hero ===== -->
+<div class="hero">
+  <div class="wrap">
+    <span class="pill">
+      <b>AGPL-3.0</b>
+      <span class="zh">开源 · 零第三方依赖 · Windows</span>
+      <span class="en">Open source · zero dependencies · Windows</span>
+    </span>
+
+    <h1>
+      <span class="zh">把 PPT 变成<em>双击就能放</em>的网页</span>
+      <span class="en">Turn a deck into a page you <em>just double-click</em></span>
+    </h1>
+
+    <p class="lede">
+      <span class="zh">版式、图片、视频、音频、超链接、备注、切换动画都在。字体可以打进文件里，换一台没装这个字体的电脑也长一样。不用装 Office，不用装 Python，不用联网。</span>
+      <span class="en">Layout, images, video, audio, hyperlinks, speaker notes and transitions all survive. Fonts can be embedded, so the deck looks the same on a machine that never had them. No Office, no Python, no network.</span>
+    </p>
+
+    <div class="cta">
+      <a class="btn primary" href="#download">
+        <span class="zh">⬇ 获取轻阅</span><span class="en">⬇ Get 轻阅</span>
+      </a>
+      <a class="btn" href="https://github.com/1694814063/qingyue-ppt-reader" target="_blank" rel="noopener">
+        <span class="zh">查看源码</span><span class="en">View source</span>
+      </a>
+      <span class="note">
+        <span class="zh">v1.0.x 的 exe 已下架，新版整理中 · 可直接跑源码</span>
+        <span class="en">v1.0.x builds withdrawn, next release in progress · runs from source today</span>
+      </span>
+    </div>
+
+    <div class="meta">
+      <div><b>0</b><span class="zh">第三方 Python 依赖</span><span class="en">third-party deps</span></div>
+      <div><b>13MB</b><span class="zh">单文件体积</span><span class="en">single exe</span></div>
+      <div><b>556MB</b><span class="zh">真实课件实测</span><span class="en">real deck tested</span></div>
+      <div><b>离线</b><span class="zh">转换与放映</span><span class="en">offline end to end</span></div>
+    </div>
+
+    <div class="mock">
+      <div class="bar">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        <span class="url">file:///…/合一生活实录_阅读版/index.html</span>
+      </div>
+      <div class="stage">
+        <div class="swatch"></div>
+        <div class="kicker">PART 6 / 宿舍风貌</div>
+        <h3><span class="zh">一样的版式，一样的字体，<br>只是换了个播放器</span>
+            <span class="en">Same layout, same fonts —<br>just a different player</span></h3>
+        <p><span class="zh">转换后是一份 HTML，拷到任何一台装了浏览器的电脑，双击就是全屏放映。</span>
+           <span class="en">The output is a single HTML deck. Copy it to any machine with a browser and double-click to present.</span></p>
+        <div class="foot">
+          <i>→ / 空格</i><i>F 全屏</i><i>N 备注</i><i>S 设置</i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 能力 ===== -->
+<section id="what">
+  <div class="wrap">
+    <div class="sub">Capabilities</div>
+    <h2><span class="zh">它保住了什么</span><span class="en">What survives conversion</span></h2>
+    <p class="desc">
+      <span class="zh">不是截图，也不是 PDF。是把每一页翻译成绝对定位的 HTML，所以文字能选中、视频能播、链接能点。</span>
+      <span class="en">Not screenshots, not a PDF. Every slide is translated into absolutely positioned HTML, so text stays selectable, video plays, links work.</span>
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="ico">▤</div>
+        <h4><span class="zh">版式逐页对上</span><span class="en">Layout matches page by page</span></h4>
+        <p><span class="zh">母版与版式背景、占位符继承、渐变与图片填充、边框阴影、组合与表格，按 PowerPoint 导出的 PNG 逐页比对过。</span>
+           <span class="en">Master and layout backgrounds, inherited placeholders, gradient and picture fills, outlines, shadows, groups and tables — verified page by page against PowerPoint's own PNG export.</span></p>
+      </div>
+      <div class="card">
+        <div class="ico">A</div>
+        <h4><span class="zh">字体内置</span><span class="en">Fonts embedded</span></h4>
+        <p><span class="zh">读 PPT 里嵌入的字体，读不到就从本机补；换台电脑照样是那个字形。也可以只嵌可自由分发的字体。</span>
+           <span class="en">Reads fonts embedded in the deck, falls back to local ones. Or restrict to freely redistributable fonts so the output is safe to share.</span></p>
+      </div>
+      <div class="card">
+        <div class="ico">▶</div>
+        <h4><span class="zh">视频音频都在</span><span class="en">Video and audio included</span></h4>
+        <p><span class="zh">视频用原生播放器，进页自动播、翻走自动暂停；视频开始时页内音频自动静音，播完恢复；背景音乐可跨页续播。</span>
+           <span class="en">Native video that autoplays on entry and pauses on leave; in-page audio ducks while video plays and restores after; background music can continue across slides.</span></p>
+      </div>
+      <div class="card">
+        <div class="ico">↗</div>
+        <h4><span class="zh">链接与隐藏页</span><span class="en">Links and hidden slides</span></h4>
+        <p><span class="zh">跳页链接、下一页/结束放映这类动作、网页链接、挂在图片上的热点都认；隐藏页正常翻页跳过，但能按链接跳进去。</span>
+           <span class="en">Slide jumps, next/end-show actions, web links and hotspots on pictures all work. Hidden slides are skipped when paging but reachable by link.</span></p>
+      </div>
+      <div class="card">
+        <div class="ico">✦</div>
+        <h4><span class="zh">切换与入场动画</span><span class="en">Transitions and entrances</span></h4>
+        <p><span class="zh">"随机"切换按页轮换淡入/推进/擦除/缩放/分割/覆盖；淡入、飞入、擦除、缩放这类入场动画按点击一步步出现。</span>
+           <span class="en">"Random" rotates fade / push / wipe / zoom / split / cover per slide; fade, fly-in, wipe and zoom entrances appear step by step on click.</span></p>
+      </div>
+      <div class="card">
+        <div class="ico">⚡</div>
+        <h4><span class="zh">离线、免安装</span><span class="en">Offline, nothing to install</span></h4>
+        <p><span class="zh">转换和放映都不需要网络，也不需要 Office。拷走整个文件夹，或者用单文件模式塞进一个 HTML。</span>
+           <span class="en">No network for converting or presenting, no Office needed. Copy the folder, or use single-file mode to get one HTML.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 对比 ===== -->
+<section id="why">
+  <div class="wrap">
+    <div class="sub">Compare</div>
+    <h2><span class="zh">为什么不用别的方式</span><span class="en">Why not the obvious alternatives</span></h2>
+    <p class="desc">
+      <span class="zh">教室里最常遇到的不是"做得不好看"，而是"这台电脑放不出来"。</span>
+      <span class="en">In a classroom the problem is rarely "it looks bad" — it is "this machine can't play it".</span>
+    </p>
+
+    <div class="tblwrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th></th>
+            <th><span class="zh">轻阅</span><span class="en">轻阅</span></th>
+            <th>PowerPoint</th>
+            <th>WPS</th>
+            <th><span class="zh">导出视频</span><span class="en">Export to video</span></th>
+            <th>PDF</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="zh">目标电脑要装什么</span><span class="en">Needs on target PC</span></td>
+              <td class="hi yes"><span class="zh">只要浏览器</span><span class="en">A browser</span></td>
+              <td><span class="zh">Office</span><span class="en">Office</span></td><td>WPS</td><td><span class="zh">播放器</span><span class="en">A player</span></td><td><span class="zh">阅读器</span><span class="en">A reader</span></td></tr>
+          <tr><td><span class="zh">视频能不能播</span><span class="en">Video plays</span></td>
+              <td class="hi yes"><span class="zh">能</span><span class="en">Yes</span></td>
+              <td><span class="zh">能</span><span class="en">Yes</span></td><td><span class="zh">多数能</span><span class="en">Mostly</span></td>
+              <td class="hi yes"><span class="zh">能（已烧进片子）</span><span class="en">Yes (baked in)</span></td><td><span class="zh">不能</span><span class="en">No</span></td></tr>
+          <tr><td><span class="zh">文字能不能选中</span><span class="en">Text selectable</span></td>
+              <td class="hi yes"><span class="zh">能</span><span class="en">Yes</span></td>
+              <td><span class="zh">能</span><span class="en">Yes</span></td><td><span class="zh">能</span><span class="en">Yes</span></td>
+              <td><span class="zh">不能</span><span class="en">No</span></td><td class="hi yes"><span class="zh">能</span><span class="en">Yes</span></td></tr>
+          <tr><td><span class="zh">字体缺失会怎样</span><span class="en">Missing fonts</span></td>
+              <td class="hi yes"><span class="zh">已内嵌，不变</span><span class="en">Embedded, unchanged</span></td>
+              <td><span class="zh">替换字体</span><span class="en">Substituted</span></td><td><span class="zh">替换字体</span><span class="en">Substituted</span></td>
+              <td class="hi yes"><span class="zh">已栅格化</span><span class="en">Rasterized</span></td><td class="hi yes"><span class="zh">已栅格化</span><span class="en">Rasterized</span></td></tr>
+          <tr><td><span class="zh">体积</span><span class="en">Size</span></td>
+              <td class="hi">13MB</td><td><span class="zh">上百 MB</span><span class="en">Hundreds of MB</span></td><td><span class="zh">上百 MB</span><span class="en">Hundreds of MB</span></td>
+              <td><span class="zh">按分钟涨，很大</span><span class="en">Grows per minute</span></td><td><span class="zh">小</span><span class="en">Small</span></td></tr>
+          <tr><td><span class="zh">能不能改内容</span><span class="en">Editable</span></td>
+              <td><span class="zh">不能（只读）</span><span class="en">No (read-only)</span></td>
+              <td class="hi yes"><span class="zh">能</span><span class="en">Yes</span></td><td class="hi yes"><span class="zh">能</span><span class="en">Yes</span></td>
+              <td><span class="zh">不能</span><span class="en">No</span></td><td><span class="zh">不能</span><span class="en">No</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 下载 ===== -->
+<section id="download">
+  <div class="wrap">
+    <div class="sub">Download</div>
+    <h2><span class="zh">两种装法，一个来源</span><span class="en">Two builds, one source</span></h2>
+    <p class="desc">
+      <span class="zh">从下一个版本起，每个版本都同时提供安装包与便携版；两者的代码和版本必须一致。</span>
+      <span class="en">From the next release on, every version ships an installer and a portable build; both come from the same code and version.</span>
+    </p>
+
+    <div class="warnbox">
+      <span class="zh">⚠️ 当前暂无可下载的可执行文件。v1.0.0–v1.0.2 的 exe 已全部下架（那几版界面里还带着一个可以关掉来源声明的勾选项，与 AGPL-3.0 冲突）。新版构建完成后这里会放出安装包与便携版；现在可以直接从仓库跑源码。</span>
+      <span class="en">⚠️ No downloadable executable right now. The v1.0.0–v1.0.2 exes were withdrawn (those builds still had a switch that could strip the attribution line, conflicting with AGPL-3.0). Installer and portable builds will appear here once the next build is done; for now you can run from source.</span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="ico">⌘</div>
+        <h4><span class="zh">安装包</span><span class="en">Installer</span></h4>
+        <p><span class="zh">装一次长期用。带开始菜单与桌面快捷方式、卸载项，升级原地覆盖，配置保留。</span>
+           <span class="en">Install once. Start-menu and desktop shortcuts, an uninstaller, in-place upgrades that keep your settings.</span></p>
+        <p style="margin-top:12px;color:var(--tx3);font-size:12.5px">轻阅-vX.Y.Z-安装程序.exe</p>
+      </div>
+      <div class="card">
+        <div class="ico">⬒</div>
+        <h4><span class="zh">便携版</span><span class="en">Portable</span></h4>
+        <p><span class="zh">解压到任意文件夹双击就跑，不写注册表、不要管理员权限。机房和教室电脑用这个。</span>
+           <span class="en">Unzip anywhere and run. No registry writes, no admin rights — for locked-down school machines.</span></p>
+        <p style="margin-top:12px;color:var(--tx3);font-size:12.5px">轻阅-vX.Y.Z-便携版.zip</p>
+      </div>
+      <div class="card">
+        <div class="ico">◈</div>
+        <h4><span class="zh">轻量单文件</span><span class="en">Single file</span></h4>
+        <p><span class="zh">可选产物，只放 PPT、不含转视频之类重功能，塞进 U 盘按一下就放。</span>
+           <span class="en">Optional build with just the core: put it on a USB stick, double-click, present.</span></p>
+        <p style="margin-top:12px;color:var(--tx3);font-size:12.5px">轻阅-vX.Y.Z-单文件.exe</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 环境要求 ===== -->
+<section id="needs">
+  <div class="wrap">
+    <div class="sub">Requirements</div>
+    <h2><span class="zh">需要的和不需要的</span><span class="en">What it needs — and doesn't</span></h2>
+    <p class="desc">
+      <span class="zh">这一节没有"推荐配置"，因为要求低到没什么可推荐的。</span>
+      <span class="en">There is no "recommended spec" here — the floor is too low to bother.</span>
+    </p>
+
+    <div class="tblwrap">
+      <table class="tbl">
+        <thead>
+          <tr><th></th><th><span class="zh">转换时（做出 HTML）</span><span class="en">Converting</span></th><th><span class="zh">放映时（放给观众）</span><span class="en">Presenting</span></th></tr>
+        </thead>
+        <tbody>
+          <tr><td><span class="zh">系统</span><span class="en">OS</span></td>
+              <td><span class="zh">Windows 10 及以上</span><span class="en">Windows 10 or newer</span></td>
+              <td><span class="zh">任何能开浏览器的机器</span><span class="en">Any machine with a browser</span></td></tr>
+          <tr><td><span class="zh">Office</span><span class="en">Office</span></td>
+              <td><span class="zh">不需要</span><span class="en">Not needed</span></td>
+              <td><span class="zh">不需要</span><span class="en">Not needed</span></td></tr>
+          <tr><td><span class="zh">Python</span><span class="en">Python</span></td>
+              <td><span class="zh">用 exe 时不需要</span><span class="en">Not with the exe</span></td>
+              <td><span class="zh">不需要</span><span class="en">Not needed</span></td></tr>
+          <tr><td><span class="zh">网络</span><span class="en">Network</span></td>
+              <td><span class="zh">不需要</span><span class="en">Not needed</span></td>
+              <td><span class="zh">不需要</span><span class="en">Not needed</span></td></tr>
+          <tr><td><span class="zh">磁盘</span><span class="en">Disk</span></td>
+              <td><span class="zh">13MB 程序 + 与源文件相当的输出</span><span class="en">13MB app + output roughly the size of the source</span></td>
+              <td><span class="zh">与课件同量级</span><span class="en">Same order as the deck</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FAQ ===== -->
+<section id="faq">
+  <div class="wrap">
+    <div class="sub">FAQ</div>
+    <h2><span class="zh">常见问题</span><span class="en">Quick answers</span></h2>
+
+    <details open>
+      <summary><span class="zh">转出来的文件能不能发给别人？</span><span class="en">Can I send the output to someone?</span></summary>
+      <p><span class="zh">可以，把整个 <code>_阅读版</code> 文件夹一起拷（或者用单文件模式只给一个 HTML）。但注意字体：默认会把本机的商业字体（微软雅黑、宋体等）写进文件，那属于再分发字体，别公开传播；对外发布请勾"只嵌可自由分发的字体"。</span>
+         <span class="en">Yes — copy the whole <code>_阅读版</code> folder (or use single-file mode for one HTML). Mind the fonts: by default commercial fonts from your machine are embedded, which counts as redistributing them. For public sharing, enable "only freely redistributable fonts".</span></p>
+    </details>
+
+    <details>
+      <summary><span class="zh">视频为什么要单独放文件夹？</span><span class="en">Why do videos stay outside the HTML?</span></summary>
+      <p><span class="zh">单文件模式会把视频转成 base64，体积约变 1.33 倍；一段 300MB 的视频会让 HTML 涨到 400MB，浏览器打开很慢甚至卡死。所以默认超过 40MB 就不内嵌，留在 <code>assets\media\</code> 里，用原生播放器播，画质无损、转换只要几秒。</span>
+         <span class="en">Single-file mode base64-encodes video, roughly 1.33× the size; a 300MB clip becomes a 400MB HTML that browsers struggle with. Files above 40MB stay in <code>assets\media\</code> and play natively — no quality loss, seconds to convert.</span></p>
+    </details>
+
+    <details>
+      <summary><span class="zh">哪些 PPT 效果放不出来？</span><span class="en">What doesn't survive?</span></summary>
+      <p><span class="zh">强调动画与退出动画、曲线运动路径、Morph 变形、图表与 SmartArt（会画一个虚线占位框并提示）、EMF/WMF 矢量图、3D 与艺术字变形、文本框多栏排版。这些都在仓库 README 里如实列着，不做"支持一切"的承诺。</span>
+         <span class="en">Emphasis and exit animations, curved motion paths, Morph, charts and SmartArt (a dashed placeholder is drawn with a warning), EMF/WMF vectors, 3D and WordArt distortion, multi-column text frames. All listed honestly in the README — no "supports everything" claims.</span></p>
+    </details>
+
+    <details>
+      <summary><span class="zh">能商用、能接进我自己的软件吗？</span><span class="en">Commercial use? Embedding?</span></summary>
+      <p><span class="zh">项目是 AGPL-3.0。个人和学校随便用；原样分发可以，甚至收工本费也不禁止。但把它嵌进你自己的程序、或者部署成在线服务对外提供，整套作品都必须以 AGPL-3.0 开源。不接受这条请勿商用集成。</span>
+         <span class="en">AGPL-3.0. Free for personal and school use; redistributing as-is is fine, even for a handling fee. But embedding it into your own program, or hosting it as a service, means the whole combined work must be AGPL-3.0. If that's unacceptable, don't integrate it commercially.</span></p>
+    </details>
+
+    <details>
+      <summary><span class="zh">生成的文件里有来源信息吗？</span><span class="en">Is there an attribution line in the output?</span></summary>
+      <p><span class="zh">有一行看不见的元信息（<code>&lt;meta name="generator"&gt;</code>），页面不显示、不影响放映，只有看源码才看得到。它是固定的，界面里没有开关能关掉——这是 AGPL-3.0 第 5 条对分发的最低要求。</span>
+         <span class="en">One invisible metadata line (<code>&lt;meta name="generator"&gt;</code>). It doesn't render, doesn't affect playback, and is only visible in source. It is fixed — no switch can turn it off; that's the minimum AGPL-3.0 section 5 requires when distributing.</span></p>
+    </details>
+
+    <details>
+      <summary><span class="zh">为什么选择 AGPL 而不是 MIT？</span><span class="en">Why AGPL instead of MIT?</span></summary>
+      <p><span class="zh">因为目标很明确：允许任何人原样转卖，但不允许改一点就内嵌进商业软件。MIT 和 MPL 都拦不住第二种，AGPL 可以。</span>
+         <span class="en">The goal is specific: anyone may resell it as-is, nobody may tweak it and embed it into a commercial product. MIT and MPL can't stop the second case; AGPL can.</span></p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap row">
+    <div>
+      <span class="zh">轻阅 · PPT 阅读器 —— 用 Python 标准库写的单文件放映器。</span>
+      <span class="en">轻阅 · PPT Reader — a single-binary presenter written against the Python standard library.</span>
+    </div>
+    <div style="display:flex;gap:18px">
+      <a href="https://github.com/1694814063/qingyue-ppt-reader" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/1694814063/qingyue-ppt-reader/blob/main/README.md" target="_blank" rel="noopener">README</a>
+      <a href="https://github.com/1694814063/qingyue-ppt-reader/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // 中英切换：记住选择，默认跟随浏览器语言
+  (function(){
+    var btn = document.getElementById('lang');
+    var saved = null;
+    try { saved = localStorage.getItem('qy_lang'); } catch(e){}
+    var initial = saved || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en');
+    function apply(lang){
+      document.body.classList.toggle('lang-en', lang === 'en');
+      document.documentElement.lang = (lang === 'en' ? 'en' : 'zh-CN');
+      btn.textContent = (lang === 'en' ? '中文' : 'EN');
+    }
+    apply(initial);
+    btn.addEventListener('click', function(){
+      var next = document.body.classList.contains('lang-en') ? 'zh' : 'en';
+      apply(next);
+      try { localStorage.setItem('qy_lang', next); } catch(e){}
+    });
+  })();
+</script>
+</body>
+</html>
