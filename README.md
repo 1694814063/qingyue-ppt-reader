@@ -1,6 +1,6 @@
 # 轻阅 · PPT 阅读器
 
-**简体中文** ｜ [English](#english)
+**简体中文** ｜ [English](#english) ｜ [产品页](https://1694814063.github.io/qingyue-ppt-reader/)
 
 > **⛔ 当前 Release 暂无可下载的可执行文件。** v1.0.0–v1.0.2 的 exe 已全部下架：那几版界面里还带着「生成的 HTML 里不写来源信息」勾选项，与 AGPL-3.0 的来源声明要求冲突。源码已修正（提交 `797d0e5` 起对外一律写入来源声明），新版构建发布后此处会恢复下载。
 > 现在想用，可以直接跑源码（见下方「怎么用」），或按「打包成 exe」一节自行构建。
@@ -256,6 +256,8 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 > with the attribution requirement of AGPL-3.0. The source is fixed (commit `797d0e5` onward always
 > writes the generator line), and downloads will return with the next release.
 > Until then, run from source (see *Usage*) or build the exe yourself (see *Build a standalone exe*).
+
+Site: <https://1694814063.github.io/qingyue-ppt-reader/> (`docs/index.html`, served by GitHub Pages).
 
 A lightweight, **click-and-present** renderer that turns a `.pptx` into an offline HTML deck:
 layout, images, video, audio, hyperlinks and speaker notes are preserved, slide transitions and
