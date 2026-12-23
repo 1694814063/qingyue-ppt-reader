@@ -126,7 +126,7 @@ powershell -ExecutionPolicy Bypass -File 打包EXE.ps1
 仓库还带了 GitHub Actions（`.github/workflows/build-exe.yml`），推 `v*` tag 时会在
 Windows runner 上自动打一个 exe 挂到 Release，也可以在 Actions 页手动触发。
 
-## 熟了以后会想改的地方
+## 模块地图（每次更新都要同步这一节）
 
 - `pptreader/ooxml.py`：读 zip、读关系表、读主题配色和字体方案
 - `pptreader/render.py`：把一页 slide 翻译成绝对定位的 HTML
@@ -134,6 +134,8 @@ Windows runner 上自动打一个 exe 挂到 Release，也可以在 Actions 页�
 - `pptreader/shell.py`：外壳 HTML、翻页脚本、全屏与备注面板
 - `pptreader/core.py`：流水线（含备注、标题、启动浏览器）
 - `pptreader/gui.py`：Tkinter 界面
+
+这一节是改代码的入口目录：新增模块、模块职责变化或文件改名时，**同一次提交里必须把这里改到与代码一致**。
 
 ## 排版保真（2026-12-19 修正）
 
@@ -378,7 +380,7 @@ The result, `dist\轻阅.exe`, is a single file you can copy to any PC without P
 The repo also ships a GitHub Actions workflow (`.github/workflows/build-exe.yml`) that builds the exe
 on a Windows runner when a `v*` tag is pushed, or manually from the Actions tab.
 
-## Where to change things
+## Module map (keep this section in sync with every release)
 
 - `pptreader/ooxml.py` — zip and relationship parsing, theme colors and font scheme
 - `pptreader/render.py` — translates one slide into absolutely positioned HTML
@@ -386,6 +388,9 @@ on a Windows runner when a `v*` tag is pushed, or manually from the Actions tab.
 - `pptreader/shell.py` — outer HTML, paging script, fullscreen and notes panel
 - `pptreader/core.py` — the pipeline (notes, title, launching the browser)
 - `pptreader/gui.py` — Tkinter UI
+
+This section is the entry map for changing code: whenever a module is added, its responsibility
+shifts, or a file is renamed, **this list must be updated in the same commit**.
 
 ## Layout fidelity (fixes from 2026-12-19)
 
