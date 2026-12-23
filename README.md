@@ -1,5 +1,7 @@
 # 轻阅 · PPT 阅读器
 
+**简体中文** ｜ [English](#english)
+
 > **⛔ 当前 Release 暂无可下载的可执行文件。** v1.0.0–v1.0.2 的 exe 已全部下架：那几版界面里还带着「生成的 HTML 里不写来源信息」勾选项，与 AGPL-3.0 的来源声明要求冲突。源码已修正（提交 `797d0e5` 起对外一律写入来源声明），新版构建发布后此处会恢复下载。
 > 现在想用，可以直接跑源码（见下方「怎么用」），或按「打包成 exe」一节自行构建。
 
@@ -121,6 +123,9 @@ powershell -ExecutionPolicy Bypass -File 打包EXE.ps1
 生成的 `dist\轻阅.exe` 是单文件，可以拷给没装 Python 的电脑，双击即用。
 （作者这边用的是 Python 3.14 + PyInstaller 6.22，体积约 13MB。）
 
+仓库还带了 GitHub Actions（`.github/workflows/build-exe.yml`），推 `v*` tag 时会在
+Windows runner 上自动打一个 exe 挂到 Release，也可以在 Actions 页手动触发。
+
 ## 熟了以后会想改的地方
 
 - `pptreader/ooxml.py`：读 zip、读关系表、读主题配色和字体方案
@@ -172,8 +177,8 @@ PPT 里的音频图标是给录制者看的，放映时显得突兀，现在**�
 1. **接进自己的软件就要开源**：把本项目（含修改后的版本）嵌入、打包进你自己的程序，
    或者部署成在线服务对外提供，**整套作品都必须以 AGPL-3.0 公开源码**。
    这就是本项目不用 MIT／MPL 的唯一原因——防止「改一点就内嵌进商业软件卖」。
-2. **保留声明**：分发时保留 `LICENSE`、源码里的版权声明，以及生成文件开头那行
-   `<!-- 本文件由「轻阅 · PPT 阅读器」生成 -->` 注释；不要删掉作者信息，
+2. **保留声明**：分发时保留 `LICENSE`、源码里的版权声明，以及生成 HTML 头部那行
+   `<meta name="generator">` 来源信息；不要删掉作者信息，
    也不要用「轻阅」这个名字和图标暗示获得了作者背书（商标不在 AGPL 授权范围内）。
 
 ### 第三方组件
@@ -228,5 +233,270 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 
 每个版本发布前都要过一遍 ROADMAP 里的「防崩总则」：新功能带开关、失败只降级不抛异常、
 老 HTML 仍能打开、不碰已验证的音视频链路、真实课件全页跑一遍、保留上一版 exe。
+
+---
+
+<a id="english"></a>
+
+# 轻阅 · PPT Reader (English)
+
+> **⛔ No downloadable executable right now.** The exes for v1.0.0–v1.0.2 have been withdrawn:
+> those builds still had a "don't write the generator line" checkbox in the GUI, which conflicts
+> with the attribution requirement of AGPL-3.0. The source is fixed (commit `797d0e5` onward always
+> writes the generator line), and downloads will return with the next release.
+> Until then, run from source (see *Usage*) or build the exe yourself (see *Build a standalone exe*).
+
+A lightweight, **click-and-present** renderer that turns a `.pptx` into an offline HTML deck:
+layout, images, video, audio, hyperlinks and speaker notes are preserved, slide transitions and
+element entrance animations still play, and fonts can be embedded so the deck looks identical on a
+machine that never had those fonts installed. There is no editing, which is why it stays small.
+
+Pure Python standard library — no Office install required, no network access required.
+
+## Usage
+
+**Option 1: double-click `启动.bat`** — pick a pptx in the small window, click "打开阅读".
+
+**Option 2: drag a pptx onto `启动.bat`** — converts and opens the slideshow directly.
+
+**Option 3: command line**
+
+```
+python pptreader.py deck.pptx                   # convert and open
+python pptreader.py deck.pptx --single          # one self-contained HTML file
+python pptreader.py deck.pptx --no-fonts        # don't embed fonts (smaller output)
+python pptreader.py deck.pptx -o D:\out --no-open
+python pptreader.py deck.pptx --media-limit 80  # max video size per file in single-file mode
+python pptreader.py deck.pptx --with-hidden     # include hidden slides (skipped by default)
+python pptreader.py deck.pptx --no-autoplay     # don't autoplay video (on by default)
+```
+
+Output goes next to the source file, into `deck_阅读版\` containing `index.html` and `assets\`.
+
+> In single-file mode images, audio and video are base64-embedded. Each media file is capped at
+> 40 MB by default (`--media-limit` raises it); anything larger stays in `assets\`. If the same video
+> appears on several slides, the single file grows once per occurrence — use the default
+> folder mode for those decks.
+
+### Video embedding: the real trade-off
+
+- **Default (folder mode):** video stays as-is in `assets\media\`, referenced by a native `<video>`
+  element. No quality loss, conversion takes seconds. When copying to another PC, **copy the whole
+  `_阅读版` folder**.
+- **Single-file mode:** video becomes base64 inside the HTML, about 1.33× the original size. A 300 MB
+  video turns into a 400 MB HTML file that browsers struggle with, so files above 40 MB are left
+  external by default and listed in the log.
+- Some decks carry a broken CRC field on large video entries (PowerPoint itself ignores it). Older
+  versions treated those as missing files and dropped the video; the extractor now bypasses the
+  check and pulls the raw bytes out, so those videos play too.
+
+## Keys while presenting
+
+| Key | Action |
+| --- | --- |
+| → / ↓ / Space / PageDown | play the next animation step, then advance the slide |
+| ← / ↑ / PageUp | step back one animation, then back to the previous slide |
+| Home / End | first / last slide |
+| F or F5 | fullscreen |
+| N | toggle speaker notes |
+| Mouse wheel | previous / next slide |
+| Esc | leave fullscreen |
+
+Video uses the browser's native controls: **it plays as soon as you land on the slide** and pauses
+when you leave. Audio is a round button — click to play, click again to pause.
+
+Video autoplay is on by default (GUI checkbox, `--no-autoplay` to disable). Audio (mp3/wav embedded
+in the deck) is click-to-play by default; enable "autoplay audio on slide enter" in the GUI or pass
+`--audio-autoplay`.
+
+Browsers refuse to autoplay *with sound* before any user interaction, so the first video/audio slide
+may start muted with a hint on screen ("playing muted — click anywhere to restore sound"). Any key
+press or click restores audio, and later slides behave normally.
+
+The settings panel (gear icon, or press `S`, `Esc` to close) separates video and audio:
+video — autoplay on enter, start muted, loop, pause on leave, volume; audio — autoplay on enter, loop,
+keep playing across slides (background music, on by default), volume; plus a master switch for
+"slide transitions and entrance animations". Settings persist per file in browser storage.
+
+Hyperlinks: slide-jump links (`hlinksldjump`) jump straight to the target slide, hidden slides
+included; "next / previous / first / last / end show" (`hlinkshowjump`) execute as actions; web links
+open in a new tab; links attached to pictures and shapes, and "click to play this video" hotspots,
+are honored too.
+
+Hidden slides behave like PowerPoint's slideshow: skipped during normal paging, but reachable
+through hyperlinks. Add `--with-hidden` to include them in sequence (also a GUI checkbox).
+
+Transitions: PowerPoint's "Random" rotates fade / push / wipe / zoom / split / cover per slide;
+other common transitions (push, wipe, split, zoom, cover, uncover …) are reproduced with their
+direction. Clicking empty canvas area acts as "next"; append `?static=1` to the URL to disable
+animations (handy for printing or screenshots).
+
+## How font embedding works
+
+1. Read fonts embedded in the pptx (`ppt/fonts/*.fntdata`); unpack when possible.
+2. If unpacking fails (PowerPoint commonly uses MTX compression, not recoverable with the standard
+   library), fall back to a font of the same name **on the local machine**.
+3. Skip fonts everyone already has (SimSun, Microsoft YaHei, DengXian, Arial, Calibri) to save size.
+4. CSS `local()` comes first, embedded files second — so your machine uses its own fonts and other
+   machines use the embedded ones, with matching appearance.
+
+A single font over 26 MB, or more than 160 MB in total, is skipped with a warning.
+
+## Supported / not supported (honest list)
+
+**Supported:** master and layout backgrounds; inherited placeholder position and font size; solid,
+gradient and picture fills; outlines; shadows; text (size, color, text shadow and outline, bold,
+italic, underline, letter spacing, super/subscript, line spacing, paragraph spacing, indents, bullets,
+auto-numbering); pictures including cropping; freeform shapes including custom paths (e.g. a star);
+groups; tables; video; audio; hyperlinks; speaker notes; slide transitions (fade, push, wipe, zoom …
+with the durations set in the deck); element entrance animations (fade, fly-in, wipe, zoom — stepped
+by click, the strongest effect wins when an element appears more than once).
+
+**Not supported:**
+- Emphasis and exit animations (exit only fades out in a few cases), curved motion paths
+  (approximated by a straight move), Morph transitions;
+- Auto-advance: "advance after N seconds" is honored as a fixed timer, but voice/recording timelines
+  are not read;
+- Charts, SmartArt, OLE objects — a dashed placeholder box is drawn and a warning is logged;
+- EMF/WMF vector images (browsers can't render them; skipped with a warning);
+- 3D effects, WordArt distortion, multi-column text frames;
+- Banded-row table styles (only per-cell fill and borders are kept);
+- The legacy `.ppt` format — save as `.pptx` in PowerPoint first.
+
+## Build a standalone exe (optional)
+
+On Windows with Python installed, right-click `打包EXE.ps1` → run with PowerShell:
+
+```
+powershell -ExecutionPolicy Bypass -File 打包EXE.ps1
+```
+
+The result, `dist\轻阅.exe`, is a single file you can copy to any PC without Python.
+(The author builds with Python 3.14 + PyInstaller 6.22; about 13 MB.)
+
+The repo also ships a GitHub Actions workflow (`.github/workflows/build-exe.yml`) that builds the exe
+on a Windows runner when a `v*` tag is pushed, or manually from the Actions tab.
+
+## Where to change things
+
+- `pptreader/ooxml.py` — zip and relationship parsing, theme colors and font scheme
+- `pptreader/render.py` — translates one slide into absolutely positioned HTML
+- `pptreader/fonts.py` — embedded-font unpacking, local-font fallback, `@font-face` generation
+- `pptreader/shell.py` — outer HTML, paging script, fullscreen and notes panel
+- `pptreader/core.py` — the pipeline (notes, title, launching the browser)
+- `pptreader/gui.py` — Tkinter UI
+
+## Layout fidelity (fixes from 2026-12-19)
+
+Compared page by page against PNGs exported by PowerPoint itself, three visual gaps were closed:
+
+1. **Semi-transparent colors** — `<a:alpha>` now emits `rgba()`, so translucent fills and lines are no
+   longer rendered solid.
+2. **Line spacing** — PowerPoint's percentage spacing multiplies the font's own line height (about
+   1.22em); the same factor is applied in CSS so multi-line paragraphs match.
+3. **Line-break positions** — CJK glyph advance in PowerPoint is about 0.97em, while browsers lay out
+   at 1em and wrap one character early. Each paragraph now gets `letter-spacing:-0.03em`, and right
+   padding no longer counts toward wrap width.
+
+Known residue: a long paragraph may still wrap one character away from PowerPoint (font metrics; not
+fully eliminable).
+
+### Second round of fixes (2026-12-19)
+
+4. **Fill covering photos** — shapes whose `spPr` contains `<a:noFill/>` used to fall back to the theme
+   fill from `p:style/a:fillRef`, painting a solid block where only an outline existed. `noFill` now
+   wins, so photos and text behind the frame show through.
+5. **Connector colors** — lines without an explicit color use the `a:lnRef` theme color, and arrow
+   ends (`headEnd`/`tailEnd`) are drawn.
+6. **Picture transparency** — `<a:alphaModFix>` maps to CSS opacity.
+
+### Audio icons hidden by default (2026-12-19)
+
+Audio icons in a deck exist for the author, not the audience, so they are **hidden by default**.
+Press `S` → "音频" group → "show audio icons on slides" to bring them back; the choice is remembered.
+Audio still plays normally (autoplay and cross-slide continuation are unaffected) — it just doesn't
+occupy the canvas.
+
+## License
+
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**, an
+OSI-approved open-source license. The full text is in [LICENSE](LICENSE).
+
+### You may freely
+
+- Prepare lessons, present in class, install it on your own machines — no conditions;
+- Use it inside schools, educational institutions and companies;
+- Modify the code, adapt it to your school's layout;
+- Redistribute it as-is (to colleagues, via cloud drives or USB sticks), even for a nominal
+  media/handling fee — AGPL does not forbid charging money.
+
+### Two obligations
+
+1. **Embedding it in your software means publishing your source.** If you embed or bundle this
+   project (including modified versions) into your own program, or offer it as a hosted service, the
+   **entire combined work must be released under AGPL-3.0**. This is the only reason the project is
+   not MIT/MPL: to prevent "tweak it slightly, embed it into commercial software, sell it".
+2. **Keep the notices.** When redistributing, keep `LICENSE`, the copyright headers in the source,
+   and the `<meta name="generator">` line in the `<head>` of generated HTML. Don't remove author
+   information, and don't use the name or icon "轻阅" in a way that implies endorsement (trademarks
+   are not covered by the AGPL grant).
+
+### Third-party components
+
+The exe bundles Python, Tcl/Tk and PyInstaller; see
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Beyond that there are **no third-party Python
+dependencies** — pptx parsing, rendering and the presentation shell are all implemented here.
+
+### Font warning (important)
+
+The software distributes no fonts. With "embed fonts" checked, the program writes fonts from **your
+own machine** into the generated HTML — fine for your own presenting, but **do not publish those
+files**: Microsoft YaHei, SimSun, STZhongsong, Founder and similar are commercial fonts, and
+redistributing the font files violates their licenses.
+
+To publish a deck:
+
+- check "embed only freely redistributable fonts" (Source Han Sans, LXGW WenKai, WenQuanYi, Noto …) —
+  those outputs are safe to share;
+- or uncheck "embed fonts" and reference font names only, letting the viewer's machine render with
+  its own fonts (slightly different glyphs).
+
+### Contributing
+
+Issues are welcome. Before opening a PR, read [CONTRIBUTING.md](CONTRIBUTING.md): code contributions
+must be licensed under AGPL-3.0 and allow the author to relicense.
+
+### Where the attribution line lives
+
+Generated HTML carries exactly one piece of metadata:
+
+```html
+<meta name="generator" content="轻阅 · PPT 阅读器 · AGPL-3.0 · github.com/1694814063/qingyue-ppt-reader">
+```
+
+Like the generator tag in files exported by Word or Excalidraw, it is ordinary metadata: invisible on
+the page, no effect on rendering, visible only when viewing source.
+
+This line is **always written**; there is no switch in the GUI to turn it off. AGPL-3.0 section 5
+requires marking the origin and license when distributing the work — this is the minimum compliance
+step, and it also lets anyone who receives a file find the project.
+
+## Roadmap
+
+The construction plan for upcoming versions is in [ROADMAP.md](ROADMAP.md); scope follows it strictly.
+
+| Version | Content |
+|---|---|
+| `v2.0.0` | Ink annotation + highlighter (12 colors, 3 widths) |
+| `v2.5.0` | Paging buttons dockable left/right, swipe to change slides (toggle in settings) |
+| `v2.7.0` | Quick slide picker, hidden slides excluded, thumbnail preview |
+| `v2.7.5` | Toggle for the slide picker |
+| `v3.0.0` | Self-drawn tables + charts/WordArt exported as images (optional, needs local PowerPoint) |
+| `v3.2.0` | In-exe viewing with simple editing (drag, edit text, side-car `edits.json`) |
+| `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); bundled ffmpeg, distribution moves to installer + portable zip (lightweight single exe kept); confirm "wait for media to finish" before converting, background audio continues across slides |
+
+Every release must pass the "don't break it" rules in ROADMAP: new features get switches, failures
+degrade instead of raising, old HTML still opens, the verified audio/video paths stay untouched, a
+real deck is played end to end, and the previous exe is kept.
 
 Copyright © 2026 1694814063
