@@ -26,12 +26,14 @@
 ```
 python pptreader.py 家长会.pptx                 # 转换并打开
 python pptreader.py 家长会.pptx --single        # 输出成一个 HTML 文件，方便拷走
-python pptreader.py 家长会.pptx --no-fonts      # 不内置字体（体积更小）
+python pptreader.py 家长会.pptx --fonts free    # 字体策略：all（全部）/ free（只嵌自由的）/ off（不嵌）
+python pptreader.py 家长会.pptx --no-fonts      # 等价于 --fonts off（体积更小）
 python pptreader.py 家长会.pptx -o D:\out --no-open
 python pptreader.py 家长会.pptx --media-limit 80   # 单文件模式下每个视频最大 80MB
 python pptreader.py 家长会.pptx --with-hidden   # 隐藏幻灯片也一起放（默认按 PowerPoint 放映跳过）
 python pptreader.py 家长会.pptx --no-autoplay   # 视频不自动播（默认进页就播）
-python pptreader.py 家长会.pptx --pack zip-store  # 转完顺手打包（拷 U 盘最快）
+python pptreader.py 家长会.pptx --pack zip-store  # 转完顺手打包（--pack none 就是不打包）
+python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第三方声明.txt」
 ```
 
 输出目录默认是 pptx 旁边的 `文件名_阅读版\`，里面有 `index.html` 和 `assets\`。
@@ -201,14 +203,15 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 
 ### 字体提醒（重要）
 
-软件本身不分发字体。勾选「内置字体」时，程序是把**你自己电脑上**的字体写进生成的 HTML——
-自己放映没问题，但**生成的文件不要公开传播**：微软雅黑、宋体、华文、方正等属于商业字体，
-传播字体文件本身就在违反它们的授权。
+软件本身不分发字体，字体怎么处理由你选——界面「选项」里第一个下拉框就是这件事，三选一：
 
-要对外发布：
+| 选项 | 写进 HTML 的字体 | 能不能公开传 | 适合谁 |
+| --- | --- | --- | --- |
+| 全部字体（最接近原 PPT，体积最大） | 本机上用到的全部非通用字体 | ❌ 微软雅黑、宋体、华文、方正等属商业字体，传播字体文件本身就超授权 | 自己电脑放映、不往外传 |
+| **只嵌可自由分发的字体（默认）** | 思源黑体、霞鹜文楷、文泉驿、Noto 等 | ✅ 随便传 | 要发同事／发网上 |
+| 不嵌字体（体积最小） | 只写字体名 | ✅ 不涉及字体文件 | 对方电脑装了同款字体，或不在乎字形差异 |
 
-- 勾选「只嵌可自由分发的字体」（思源黑体、霞鹜文楷、文泉驿、Noto 等），生成的文件随便传；
-- 或取消「内置字体」，只写字体名，让对方电脑用自己的字体渲染（字形会略有差异）。
+命令行对应 `--fonts all|free|off`。
 
 ### 贡献
 
@@ -279,7 +282,8 @@ Pure Python standard library — no Office install required, no network access r
 ```
 python pptreader.py deck.pptx                   # convert and open
 python pptreader.py deck.pptx --single          # one self-contained HTML file
-python pptreader.py deck.pptx --no-fonts        # don't embed fonts (smaller output)
+python pptreader.py deck.pptx --fonts free      # font policy: all / free / off
+python pptreader.py deck.pptx --no-fonts        # same as --fonts off (smaller output)
 python pptreader.py deck.pptx -o D:\out --no-open
 python pptreader.py deck.pptx --media-limit 80  # max video size per file in single-file mode
 python pptreader.py deck.pptx --with-hidden     # include hidden slides (skipped by default)
@@ -477,10 +481,14 @@ dependencies** — pptx parsing, rendering and the presentation shell are all im
 
 ### Font warning (important)
 
-The software distributes no fonts. With "embed fonts" checked, the program writes fonts from **your
-own machine** into the generated HTML — fine for your own presenting, but **do not publish those
-files**: Microsoft YaHei, SimSun, STZhongsong, Founder and similar are commercial fonts, and
-redistributing the font files violates their licenses.
+The software distributes no fonts; whether fonts get written into the output is your call — the
+first dropdown in the options panel offers three choices:
+
+| Option | What goes into the HTML | Safe to publish | Suitable for |
+| --- | --- | --- | --- |
+| All fonts (closest to the original, largest) | every non-common font used, from this machine | ❌ Microsoft YaHei, SimSun, ST*, Founder etc. are commercial fonts; shipping the font files exceeds their licence | your own screen only |
+| **Freely redistributable fonts only (default)** | Source Han Sans, LXGW WenKai, WenQuanYi, Noto … | ✅ anything goes | sharing with colleagues or online |
+| No embedded fonts (smallest) | font names only | ✅ no font files involved | the viewer has the fonts, or slight glyph differences are fine |
 
 To publish a deck:
 

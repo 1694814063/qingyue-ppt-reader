@@ -12,12 +12,15 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import time
 
 from .ooxml import P, A, ln, Package
 from .render import Renderer, emu2px
 from .fonts import FontBook, is_common
 from . import shell
+
+NOTICES_NAME = "第三方声明.txt"
 
 
 class Result:
@@ -35,6 +38,7 @@ class Result:
         self.seconds = 0.0
         self.pack_path = ""     # 打包后的文件（没打包则为空）
         self.pack_size = 0
+        self.notices_path = ""  # 附在输出目录里的第三方声明（没附则为空）
 
 
 def _notes_texts(pkg, slide_part):
@@ -71,10 +75,35 @@ def _doc_title(pkg, path):
     return os.path.splitext(os.path.basename(path))[0]
 
 
+def notices_text():
+    """第三方声明的正文（随程序打包的 THIRD-PARTY-NOTICES.txt）。
+
+    单文件 exe 里 PyInstaller 会把它解到 sys._MEIPASS；脚本模式就在包目录的上一级。
+    找不到就返回空字符串，转换照常进行，只多一条提示。
+    """
+    cands = []
+    mei = getattr(sys, "_MEIPASS", None)
+    if mei:
+        cands.append(os.path.join(mei, "THIRD-PARTY-NOTICES.txt"))
+    here = os.path.dirname(os.path.abspath(__file__))
+    cands.append(os.path.join(here, "THIRD-PARTY-NOTICES.txt"))
+    cands.append(os.path.join(os.path.dirname(here), "THIRD-PARTY-NOTICES.txt"))
+    cands.append(os.path.join(os.getcwd(), "THIRD-PARTY-NOTICES.txt"))
+    for p in cands:
+        try:
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8") as f:
+                    return f.read()
+        except OSError:
+            pass
+    return ""
+
+
 def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             media_limit_mb=40, progress=None, open_after=False,
             with_hidden=False, autoplay=True, audio_autoplay=False,
-            font_policy="all", notice=True, pack_fmt=None, pack_level=6):
+            font_policy="all", notice=True, with_notices=True,
+            pack_fmt=None, pack_level=6):
     t0 = time.time()
     r = Result()
     say = progress or (lambda *a, **k: None)
@@ -168,6 +197,19 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
         html_path = os.path.join(out_dir, "index.html")
         with open(html_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(html)
+        if with_notices:
+            text = notices_text()
+            if text:
+                npath = os.path.join(out_dir, NOTICES_NAME)
+                try:
+                    with open(npath, "w", encoding="utf-8", newline="\n") as f:
+                        f.write(text)
+                    r.notices_path = npath
+                except OSError as exc:
+                    r.warnings.append("第三方声明没写进输出目录（%s），不影响放映" % exc)
+            else:
+                r.warnings.append("没找到 THIRD-PARTY-NOTICES.txt，输出目录里没附声明；"
+                                  "对外分发时请把这份文件放在程序旁边")
         big = getattr(rd.assets, "big", [])
         if single and big:
             detail = "、".join("%s（%.0fMB）" % (os.path.basename(u), n / 1048576.0)

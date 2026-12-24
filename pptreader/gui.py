@@ -21,6 +21,14 @@ from . import pack as packmod
 BG = "#f6f7f9"
 ACCENT = "#2b6cf6"
 
+# 字体策略三选一：(界面上显示的文字, 传给 FontBook 的 policy)
+FONT_MODES = (
+    ("全部字体（最接近原 PPT，体积最大）", "all"),
+    ("只嵌可自由分发的字体（可公开传，字形略有差异）", "free"),
+    ("不嵌字体（用本机字体，体积最小）", "off"),
+)
+PACK_NONE = "不打包"
+
 
 def is_self_use():
     """内部判定：程序所在目录放了「自用」标记时，生成的文件不写来源信息。
@@ -53,14 +61,19 @@ class App:
         self.path = tk.StringVar()
         self.out = tk.StringVar()
         self.single = tk.BooleanVar(value=False)
-        self.embed_fonts = tk.BooleanVar(value=True)
-        self.free_only = tk.BooleanVar(value=False)
+        # 字体：三选一，用户自己定（默认只嵌可自由分发的，公开传不会踩授权）
+        self.font_mode = tk.StringVar(value=FONT_MODES[1][0])
+        self._font_map = dict(FONT_MODES)
         # 来源信息：始终写入，界面上只做提示，不可取消
         self.notice_always = tk.BooleanVar(value=True)
-        self.pack_on = tk.BooleanVar(value=False)
-        self.pack_fmt = tk.StringVar()
+        # 输出目录里附一份第三方声明（对外分发时用，默认附）
+        self.with_notices = tk.BooleanVar(value=True)
+        # 打包：下拉里连「不打包」一起选，默认不打包
+        self.pack_fmt = tk.StringVar(value=PACK_NONE)
         self._pack_map = dict((packmod.FORMATS[k], k) for k in packmod.ORDER
                               if packmod.is_available(k))
+        self._pack_choices = [PACK_NONE] + list(self._pack_map.keys())
+        self._pack_map[PACK_NONE] = None
         self.with_hidden = tk.BooleanVar(value=False)
         self.autoplay = tk.BooleanVar(value=True)
         self.audio_autoplay = tk.BooleanVar(value=False)
@@ -112,18 +125,21 @@ class App:
                             font=("Microsoft YaHei UI", 9), bd=1, relief="solid",
                             labelanchor="nw")
         opt.pack(fill="x", padx=18, pady=6)
-        tk.Checkbutton(opt, text="内置字体（换电脑也能显示成一样，体积会变大）",
-                       variable=self.embed_fonts, bg=BG,
-                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
-            anchor="w", padx=12, pady=(8, 0))
-        tk.Checkbutton(opt, text="只嵌可自由分发的字体（生成的文件可公开传，字形略有差异）",
-                       variable=self.free_only, bg=BG,
-                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
-            anchor="w", padx=12, pady=(2, 0))
+        frow = tk.Frame(opt, bg=BG)
+        frow.pack(anchor="w", padx=12, pady=(8, 0), fill="x")
+        tk.Label(frow, text="字体", font=("Microsoft YaHei UI", 9), bg=BG,
+                 fg="#6b7280").pack(side="left")
+        ttk.Combobox(frow, textvariable=self.font_mode, width=40,
+                     state="readonly",
+                     values=[m[0] for m in FONT_MODES]).pack(side="left", padx=(6, 0))
         tk.Checkbutton(opt, text="生成的文件会写入来源信息（AGPL-3.0 要求，不可关闭）",
                        variable=self.notice_always, bg=BG, state="disabled",
                        font=("Microsoft YaHei UI", 9), activebackground=BG,
                        disabledforeground="#8a909c").pack(
+            anchor="w", padx=12, pady=(2, 0))
+        tk.Checkbutton(opt, text="在输出目录附一份第三方声明（对外分发用）",
+                       variable=self.with_notices, bg=BG,
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
             anchor="w", padx=12, pady=(2, 0))
         tk.Checkbutton(opt, text="单文件 HTML（图片视频字全都塞进一个文件，方便拷走）",
                        variable=self.single, bg=BG,
@@ -131,15 +147,12 @@ class App:
             anchor="w", padx=12, pady=(2, 0))
         pk = tk.Frame(opt, bg=BG)
         pk.pack(anchor="w", padx=12, pady=(2, 0), fill="x")
-        tk.Checkbutton(pk, text="转换完打包成一个文件（拷 U 盘更快）",
-                       variable=self.pack_on, bg=BG,
-                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(side="left")
+        tk.Label(pk, text="转换完打包", font=("Microsoft YaHei UI", 9), bg=BG,
+                 fg="#6b7280").pack(side="left")
         self.pack_box = ttk.Combobox(pk, textvariable=self.pack_fmt, width=26,
                                      state="readonly",
-                                     values=list(self._pack_map.keys()))
+                                     values=self._pack_choices)
         self.pack_box.pack(side="left", padx=(6, 0))
-        if self._pack_map:
-            self.pack_fmt.set(next(iter(self._pack_map)))
         tk.Checkbutton(opt, text="也放隐藏幻灯片（默认跟 PowerPoint 放映一样跳过）",
                        variable=self.with_hidden, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
@@ -239,17 +252,16 @@ class App:
 
     def _work(self, path, out, open_after):
         try:
-            policy = ("off" if not self.embed_fonts.get()
-                      else ("free" if self.free_only.get() else "all"))
+            policy = self._font_map.get(self.font_mode.get(), "free")
             r = core.convert(path, out, single=self.single.get(),
-                             embed_fonts=self.embed_fonts.get(),
+                             embed_fonts=(policy != "off"),
                              with_hidden=self.with_hidden.get(),
                              autoplay=self.autoplay.get(),
                              audio_autoplay=self.audio_autoplay.get(),
                              font_policy=policy,
                              notice=not is_self_use(),
-                             pack_fmt=(self._pack_map.get(self.pack_fmt.get())
-                                       if self.pack_on.get() else None),
+                             with_notices=self.with_notices.get(),
+                             pack_fmt=self._pack_map.get(self.pack_fmt.get()),
                              progress=lambda t: self.root.after(0, self.say, t))
             self.root.after(0, self._done, r, out, open_after)
         except Exception as exc:
@@ -281,6 +293,8 @@ class App:
             self.say("已内置字体：%s" % "、".join(r.fonts))
         else:
             self.say("字体：使用本机字体显示")
+        if r.notices_path:
+            self.say("第三方声明：%s" % os.path.basename(r.notices_path))
         for w in r.warnings:
             self.say("· 提示：" + w)
         if open_after:

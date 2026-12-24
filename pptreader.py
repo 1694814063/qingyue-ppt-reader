@@ -12,9 +12,11 @@ r"""轻阅 · PPT 阅读器 —— 入口。
 双击运行会打开图形界面；带参数运行则是命令行模式：
     python pptreader.py 福.pptx
     python pptreader.py 福.pptx --single          # 输出成一个 HTML 文件
-    python pptreader.py 福.pptx --no-fonts        # 不内置字体
+    python pptreader.py 福.pptx --fonts free      # 字体策略：all / free / off
+    python pptreader.py 福.pptx --no-fonts        # 不内置字体（等于 --fonts off）
     python pptreader.py 福.pptx -o D:\out --no-open
-    python pptreader.py 福.pptx --pack zip-store   # 顺便打包，拷 U 盘更快
+    python pptreader.py 福.pptx --pack zip-store   # 顺便打包（none 就是不打包）
+    python pptreader.py 福.pptx --no-notices       # 输出目录里不附第三方声明
 """
 from __future__ import annotations
 
@@ -39,6 +41,8 @@ def cli(argv):
     autoplay = True
     audio_autoplay = False
     pack_fmt = None
+    font_policy = "all"
+    with_notices = True
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -49,6 +53,19 @@ def cli(argv):
             single = True
         elif a == "--no-fonts":
             fonts = False
+            font_policy = "off"
+        elif a in ("--fonts", "--font"):
+            i += 1
+            v = (argv[i] if i < len(argv) else "all").strip().lower()
+            if v in ("all", "全部", "1"):
+                font_policy, fonts = "all", True
+            elif v in ("free", "自由"):
+                font_policy, fonts = "free", True
+            elif v in ("off", "none", "0", "不嵌"):
+                font_policy, fonts = "off", False
+            else:
+                print("--fonts 只认 all / free / off，收到：%s" % v)
+                return 2
         elif a == "--no-autoplay":
             autoplay = False
         elif a == "--audio-autoplay":
@@ -62,6 +79,10 @@ def cli(argv):
             pack_fmt = argv[i] if i < len(argv) else "zip-store"
             if pack_fmt in ("1", ""):
                 pack_fmt = "zip-store"
+            elif pack_fmt.lower() in ("none", "off", "0", "不打包"):
+                pack_fmt = None
+        elif a == "--no-notices":
+            with_notices = False
         elif a == "--no-open":
             do_open = False
         elif a in ("--media-limit",):
@@ -86,7 +107,8 @@ def cli(argv):
     r = convert(src, out, single=single, embed_fonts=fonts,
                 media_limit_mb=media, progress=lambda t: print("  " + t),
                 with_hidden=with_hidden, autoplay=autoplay,
-                audio_autoplay=audio_autoplay, pack_fmt=pack_fmt)
+                audio_autoplay=audio_autoplay, font_policy=font_policy,
+                with_notices=with_notices, pack_fmt=pack_fmt)
     if not r.ok:
         print("失败：" + r.error)
         return 1
@@ -96,8 +118,12 @@ def cli(argv):
     print("视频自动播放：%s（关掉加 --no-autoplay）" % ("开" if autoplay else "关"))
     print("音频自动播放：%s（打开加 --audio-autoplay）"
           % ("开" if audio_autoplay else "关"))
+    print("字体策略：%s" % {"all": "全部字体", "free": "只嵌可自由分发的字体",
+                            "off": "不嵌字体（用本机字体）"}[font_policy])
     if r.fonts:
         print("内置字体：" + "、".join(r.fonts))
+    if r.notices_path:
+        print("第三方声明：" + r.notices_path)
     if r.anim_steps or r.anim_pages:
         print("还原动画：%d 页切换 / %d 个入场步骤" % (r.anim_pages, r.anim_steps))
     for w in r.warnings:

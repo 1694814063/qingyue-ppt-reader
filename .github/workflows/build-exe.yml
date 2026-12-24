@@ -42,16 +42,40 @@ jobs:
           assert 'name="generator"' not in h2
           print("smoke ok")
 
+      - name: 界面选项冒烟（字体三选一 / 打包可选 / 声明开关）
+        shell: python
+        run: |
+          import tkinter as tk
+          from pptreader.gui import App, FONT_MODES, PACK_NONE
+          r = tk.Tk(); r.withdraw()
+          a = App(r); r.update_idletasks()
+          assert a.font_mode.get() == FONT_MODES[1][0], a.font_mode.get()
+          assert len(FONT_MODES) == 3
+          assert a.pack_fmt.get() == PACK_NONE
+          assert a._pack_choices[0] == PACK_NONE
+          assert a._pack_map[PACK_NONE] is None
+          assert a.with_notices.get() is True
+          r.destroy()
+          print("gui smoke ok")
+
       - name: 安装 PyInstaller
         run: |
           python -m pip install --upgrade pip
           python -m pip install "pyinstaller==6.22.3"
 
       - name: 打包单文件 exe
-        run: >
-          python -m PyInstaller --noconfirm --clean --onefile --windowed
-          --name qingyue --distpath dist --workpath build --specpath build
-          --hidden-import pptreader --collect-submodules pptreader pptreader.py
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name qingyue --distpath dist --workpath build --specpath build --add-data "THIRD-PARTY-NOTICES.txt;." --hidden-import pptreader --collect-submodules pptreader pptreader.py
+
+      - name: 第三方声明已随包
+        shell: python
+        run: |
+          import os
+          # PyInstaller 把 --add-data 的内容放进 build/qingyue 的归档里，
+          # 这里只确认源文件确实存在且不为空（缺了 exe 就写不出声明）
+          p = "THIRD-PARTY-NOTICES.txt"
+          assert os.path.isfile(p) and os.path.getsize(p) > 500, "第三方声明缺失"
+          print("notices ok", os.path.getsize(p), "bytes")
 
       - name: 改回中文名
         shell: python
