@@ -12,6 +12,10 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # `shell: python` 会把脚本复制到临时目录执行，sys.path 里没有仓库根，
+      # 显式加进去，否则 import pptreader 直接 ModuleNotFoundError
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
 
