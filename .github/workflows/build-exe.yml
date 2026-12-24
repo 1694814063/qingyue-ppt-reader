@@ -65,7 +65,7 @@ jobs:
 
       - name: 打包单文件 exe
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name qingyue --distpath dist --workpath build --specpath build --add-data "THIRD-PARTY-NOTICES.txt;." --hidden-import pptreader --collect-submodules pptreader pptreader.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name qingyue --distpath dist --workpath build --specpath build --add-data "${{ github.workspace }}\THIRD-PARTY-NOTICES.txt;." --hidden-import pptreader --collect-submodules pptreader pptreader.py
 
       - name: 第三方声明已随包
         shell: python
