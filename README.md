@@ -31,6 +31,7 @@ python pptreader.py 家长会.pptx -o D:\out --no-open
 python pptreader.py 家长会.pptx --media-limit 80   # 单文件模式下每个视频最大 80MB
 python pptreader.py 家长会.pptx --with-hidden   # 隐藏幻灯片也一起放（默认按 PowerPoint 放映跳过）
 python pptreader.py 家长会.pptx --no-autoplay   # 视频不自动播（默认进页就播）
+python pptreader.py 家长会.pptx --pack zip-store  # 转完顺手打包（拷 U 盘最快）
 ```
 
 输出目录默认是 pptx 旁边的 `文件名_阅读版\`，里面有 `index.html` 和 `assets\`。
@@ -141,6 +142,7 @@ Windows runner 上自动打一个 exe 挂到 Release，也可以在 Actions 页�
 - `pptreader/fonts.py`：内嵌字体解包 + 本机字体兜底 + 生成 `@font-face`
 - `pptreader/shell.py`：外壳 HTML、翻页脚本、全屏与备注面板
 - `pptreader/core.py`：流水线（含备注、标题、启动浏览器）
+- `pptreader/pack.py`：把输出文件夹打成一个包（zip 仅存储 / zip 压缩 / tar.gz / 7z）
 - `pptreader/gui.py`：Tkinter 界面
 
 这一节是改代码的入口目录：新增模块、模块职责变化或文件改名时，**同一次提交里必须把这里改到与代码一致**。
@@ -406,6 +408,7 @@ on a Windows runner when a `v*` tag is pushed, or manually from the Actions tab.
 - `pptreader/fonts.py` — embedded-font unpacking, local-font fallback, `@font-face` generation
 - `pptreader/shell.py` — outer HTML, paging script, fullscreen and notes panel
 - `pptreader/core.py` — the pipeline (notes, title, launching the browser)
+- `pptreader/pack.py` — packages the output folder (store-only zip, deflate zip, tar.gz, 7z)
 - `pptreader/gui.py` — Tkinter UI
 
 This section is the entry map for changing code: whenever a module is added, its responsibility

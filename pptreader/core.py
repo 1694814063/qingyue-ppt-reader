@@ -33,6 +33,8 @@ class Result:
         self.hidden = 0
         self.warnings = []
         self.seconds = 0.0
+        self.pack_path = ""     # 打包后的文件（没打包则为空）
+        self.pack_size = 0
 
 
 def _notes_texts(pkg, slide_part):
@@ -72,7 +74,7 @@ def _doc_title(pkg, path):
 def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             media_limit_mb=40, progress=None, open_after=False,
             with_hidden=False, autoplay=True, audio_autoplay=False,
-            font_policy="all", notice=True):
+            font_policy="all", notice=True, pack_fmt=None, pack_level=6):
     t0 = time.time()
     r = Result()
     say = progress or (lambda *a, **k: None)
@@ -184,6 +186,19 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
                     pass
         r.ok = True
         r.html_path = html_path
+        if pack_fmt:
+            try:
+                from . import pack as _pack
+                say("正在打包（%s）…" % _pack.FORMATS.get(pack_fmt, pack_fmt))
+                path, psize, psec = _pack.pack(
+                    out_dir, fmt=pack_fmt, level=pack_level,
+                    progress=say)
+                r.pack_path = path
+                r.pack_size = psize
+                say("打包完成：%.1f 秒，%s" % (psec, _pack.human(psize)))
+            except Exception as exc:
+                # 打包失败不影响已经转好的文件，只提示一句
+                r.warnings.append("打包没成功（%s）；HTML 已经转好了，不影响放映" % exc)
         r.slides = total - len(skip)
         r.size = size
         r.seconds = time.time() - t0

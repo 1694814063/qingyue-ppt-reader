@@ -16,6 +16,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from . import core
+from . import pack as packmod
 
 BG = "#f6f7f9"
 ACCENT = "#2b6cf6"
@@ -56,6 +57,10 @@ class App:
         self.free_only = tk.BooleanVar(value=False)
         # 来源信息：始终写入，界面上只做提示，不可取消
         self.notice_always = tk.BooleanVar(value=True)
+        self.pack_on = tk.BooleanVar(value=False)
+        self.pack_fmt = tk.StringVar()
+        self._pack_map = dict((packmod.FORMATS[k], k) for k in packmod.ORDER
+                              if packmod.is_available(k))
         self.with_hidden = tk.BooleanVar(value=False)
         self.autoplay = tk.BooleanVar(value=True)
         self.audio_autoplay = tk.BooleanVar(value=False)
@@ -124,6 +129,17 @@ class App:
                        variable=self.single, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
             anchor="w", padx=12, pady=(2, 0))
+        pk = tk.Frame(opt, bg=BG)
+        pk.pack(anchor="w", padx=12, pady=(2, 0), fill="x")
+        tk.Checkbutton(pk, text="转换完打包成一个文件（拷 U 盘更快）",
+                       variable=self.pack_on, bg=BG,
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(side="left")
+        self.pack_box = ttk.Combobox(pk, textvariable=self.pack_fmt, width=26,
+                                     state="readonly",
+                                     values=list(self._pack_map.keys()))
+        self.pack_box.pack(side="left", padx=(6, 0))
+        if self._pack_map:
+            self.pack_fmt.set(next(iter(self._pack_map)))
         tk.Checkbutton(opt, text="也放隐藏幻灯片（默认跟 PowerPoint 放映一样跳过）",
                        variable=self.with_hidden, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
@@ -232,6 +248,8 @@ class App:
                              audio_autoplay=self.audio_autoplay.get(),
                              font_policy=policy,
                              notice=not is_self_use(),
+                             pack_fmt=(self._pack_map.get(self.pack_fmt.get())
+                                       if self.pack_on.get() else None),
                              progress=lambda t: self.root.after(0, self.say, t))
             self.root.after(0, self._done, r, out, open_after)
         except Exception as exc:
@@ -257,6 +275,8 @@ class App:
             self.say("已跳过 %d 页隐藏幻灯片" % r.hidden)
         self.say("输出：%s" % out)
         self.say("体积：%.1f MB" % (r.size / 1048576.0))
+        if r.pack_path:
+            self.say("已打包：%s（%.1f MB）" % (r.pack_path, r.pack_size / 1048576.0))
         if r.fonts:
             self.say("已内置字体：%s" % "、".join(r.fonts))
         else:

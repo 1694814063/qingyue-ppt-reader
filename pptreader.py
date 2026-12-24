@@ -14,6 +14,7 @@ r"""轻阅 · PPT 阅读器 —— 入口。
     python pptreader.py 福.pptx --single          # 输出成一个 HTML 文件
     python pptreader.py 福.pptx --no-fonts        # 不内置字体
     python pptreader.py 福.pptx -o D:\out --no-open
+    python pptreader.py 福.pptx --pack zip-store   # 顺便打包，拷 U 盘更快
 """
 from __future__ import annotations
 
@@ -37,6 +38,7 @@ def cli(argv):
     with_hidden = False
     autoplay = True
     audio_autoplay = False
+    pack_fmt = None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -55,6 +57,11 @@ def cli(argv):
             autoplay = True
         elif a == "--with-hidden":
             with_hidden = True
+        elif a in ("--pack", "--zip"):
+            i += 1
+            pack_fmt = argv[i] if i < len(argv) else "zip-store"
+            if pack_fmt in ("1", ""):
+                pack_fmt = "zip-store"
         elif a == "--no-open":
             do_open = False
         elif a in ("--media-limit",):
@@ -79,7 +86,7 @@ def cli(argv):
     r = convert(src, out, single=single, embed_fonts=fonts,
                 media_limit_mb=media, progress=lambda t: print("  " + t),
                 with_hidden=with_hidden, autoplay=autoplay,
-                audio_autoplay=audio_autoplay)
+                audio_autoplay=audio_autoplay, pack_fmt=pack_fmt)
     if not r.ok:
         print("失败：" + r.error)
         return 1
@@ -96,6 +103,8 @@ def cli(argv):
     for w in r.warnings:
         print("提示：" + w)
     print("输出：" + r.html_path)
+    if r.pack_path:
+        print("打包：" + r.pack_path)
     if do_open:
         open_reader(r.html_path)
     return 0
