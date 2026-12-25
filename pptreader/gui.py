@@ -170,13 +170,13 @@ class App:
         if not office_available():
             self.b_office.configure(state="disabled", fg="#8a909c",
                                     text="用本机 PowerPoint 把图表/SmartArt 转成图片（本机没检测到 Office）")
-        tk.Checkbutton(opt, text="视频进入本页自动播放（默认开）",
+        tk.Checkbutton(opt, text="视频进入本页自动播放（没勾逐条时按 PPT 设置，这里是兜底）",
                        variable=self.autoplay, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
             anchor="w", padx=12, pady=(2, 0))
         audio_row = tk.Frame(opt, bg=BG)
         audio_row.pack(anchor="w", padx=12, pady=(2, 10), fill="x")
-        tk.Checkbutton(audio_row, text="音频进入本页自动播放（默认关）",
+        tk.Checkbutton(audio_row, text="音频进入本页自动播放（同上，兜底）",
                        variable=self.audio_autoplay, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(side="left")
         self.b_auto = tk.Button(audio_row, text="逐条挑…", command=self.pick_autoplay,
@@ -242,24 +242,60 @@ class App:
         if not p or not os.path.isfile(p):
             messagebox.showinfo("先选文件", "先选一个 .pptx，再来挑哪条音视频自动播。")
             return
-        try:
-            items = core.scan_media(p)
-        except Exception as exc:
-            messagebox.showerror("扫不动", "这个文件读不了音视频清单：%s" % exc)
+        items = self._scan_or_warn(p)
+        if items is None:
             return
         if not items:
             messagebox.showinfo("没有音视频", "这份稿子里没有音视频，用上面的全局开关就够。")
             return
+        spec = self.media_dialog(items, first=True)
+        if spec is None:
+            return
+        self.auto_map = spec
 
+    def _scan_or_warn(self, p):
+        try:
+            return core.scan_media(p)
+        except Exception as exc:
+            messagebox.showerror("扫不动", "这个文件读不了音视频清单：%s" % exc)
+            return None
+
+    def _preview(self, pptx, part, name):
+        """把包里的音视频解到临时目录，用系统默认播放器打开试看。"""
+        import shutil
+        import tempfile
+        import zipfile
+        try:
+            d = os.path.join(tempfile.gettempdir(), "qingyue-preview")
+            os.makedirs(d, exist_ok=True)
+            dst = os.path.join(d, os.path.basename(part) or name or "media")
+            if not os.path.isfile(dst) or os.path.getsize(dst) == 0:
+                with zipfile.ZipFile(pptx) as z:
+                    with z.open(part) as src, open(dst, "wb") as f:
+                        shutil.copyfileobj(src, f, 1 << 20)
+            os.startfile(dst)  # type: ignore[attr-defined]
+        except Exception as exc:
+            messagebox.showwarning("试看失败", "没能打开这个文件试看：%s" % exc)
+
+    def media_dialog(self, items, first=False):
+        """音视频自动播放弹窗：默认按 PPT 自己的设置，每条都能改，能试看。
+
+        返回 {页号(str): [要自动播的序号]}（会覆盖全局开关）；取消返回 None。
+        """
+        p = self.path.get().strip().strip('"')
+        n_ppt = sum(1 for it in items if it.get("auto"))
         win = tk.Toplevel(self.root)
-        win.title("逐条选：哪个音视频进页就自动播")
+        win.title("音视频自动播放" if first else "逐条选：哪个音视频进页就自动播")
         win.configure(bg=BG)
-        win.geometry("580x540")
+        win.geometry("640x600")
         win.transient(self.root)
-        tk.Label(win, text="勾上的进到本页就自动播；没勾的点一下才播。"
-                           "整页都没改动就继续跟上面的两个全局开关。",
+        win.grab_set()
+        tk.Label(win, text=("这份稿子有 %d 条音视频。默认按 PPT 里的设置：%d 条进页就播，"
+                            "其余点了才播。\n想改就勾／取消，不确定就点「试看」。"
+                            "确认后才开始转换。")
+                           % (len(items), n_ppt),
                  bg=BG, font=("Microsoft YaHei UI", 9), fg="#4a505c",
-                 wraplength=540, justify="left").pack(anchor="w", padx=14, pady=(12, 6))
+                 wraplength=600, justify="left").pack(anchor="w", padx=14, pady=(12, 6))
         wrap = tk.Frame(win, bg=BG)
         wrap.pack(fill="both", expand=True, padx=14)
         cv = tk.Canvas(wrap, bg="#fff", highlightthickness=1,
@@ -275,16 +311,27 @@ class App:
 
         rows = []
         for it in items:
-            dflt = self.autoplay.get() if it["kind"] == "video" else self.audio_autoplay.get()
+            dflt = it.get("auto")
+            if dflt is None:
+                dflt = False          # PPT 没标注：按"点了才播"，最安全
             v = tk.BooleanVar(value=bool(dflt))
             rows.append((it, v))
-            txt = "第 %d 页 · %s · %s · %.2f MB%s" % (
+            line = tk.Frame(inner, bg="#fff")
+            line.pack(fill="x", padx=6, pady=2)
+            txt = "第 %d 页 · %s · %s · %.2f MB%s   PPT：%s" % (
                 it["page"], "视频" if it["kind"] == "video" else "音频",
                 it["name"] or "（无名）", it["mb"],
-                "（隐藏页）" if it["hidden"] else "")
-            tk.Checkbutton(inner, text=txt, variable=v, bg="#fff",
+                "（隐藏页）" if it["hidden"] else "",
+                {True: "进页就播", False: "点了才播"}.get(it.get("auto"), "未标注"))
+            tk.Checkbutton(line, text=txt, variable=v, bg="#fff",
                            font=("Microsoft YaHei UI", 9), activebackground="#fff",
-                           anchor="w").pack(fill="x", padx=6, pady=1)
+                           anchor="w").pack(side="left")
+            part = it.get("part") or ""
+            if part:
+                tk.Button(line, text="试看",
+                          command=lambda q=part, n=it["name"]: self._preview(p, q, n),
+                          font=("Microsoft YaHei UI", 8), relief="flat", bg="#eef1f6",
+                          activebackground="#e2e6ee", padx=8).pack(side="right")
 
         row = tk.Frame(win, bg=BG)
         row.pack(fill="x", padx=14, pady=(10, 4))
@@ -294,44 +341,79 @@ class App:
                 if kind == "*" or it["kind"] == kind:
                     v.set(val)
 
-        for txt, kind, val in (("视频全勾", "video", True),
-                               ("视频全不勾", "video", False),
-                               ("音频全勾", "audio", True),
-                               ("音频全不勾", "audio", False),
-                               ("全部清空", "*", False)):
-            tk.Button(row, text=txt, command=lambda k=kind, b=val: bulk(k, b),
+        def by_ppt():
+            for it, v in rows:
+                v.set(bool(it.get("auto")))
+
+        for txt, fn in (("按 PPT 设置", by_ppt),
+                        ("全部自动播", lambda: bulk("*", True)),
+                        ("全部不自动播", lambda: bulk("*", False)),
+                        ("视频全不勾", lambda: bulk("video", False)),
+                        ("音频全不勾", lambda: bulk("audio", False))):
+            tk.Button(row, text=txt, command=fn,
                       font=("Microsoft YaHei UI", 9), relief="flat", bg="#e8ebf0",
                       activebackground="#dde1e8", padx=8).pack(side="left", padx=(0, 6))
 
         def ok():
             spec = {}
             for it, v in rows:
-                dflt = self.autoplay.get() if it["kind"] == "video" else self.audio_autoplay.get()
-                if bool(v.get()) != bool(dflt):
-                    spec.setdefault(it["page"], [])
-                    if v.get():
-                        spec[it["page"]].append(it["i"])
+                spec.setdefault(it["page"], [])
+                if v.get():
+                    spec[it["page"]].append(it["i"])
             self.auto_map = dict((str(k), sorted(v)) for k, v in spec.items())
+            self._dlg_spec = self.auto_map
             n = sum(len(v) for v in spec.values())
-            self.b_auto.configure(text=("逐条挑…（%d 页 / %d 条）" % (len(spec), n))
-                                  if spec else "逐条挑…")
-            self.say("逐条自动播放：%d 页、%d 条会进页就播" % (len(spec), n) if spec
-                     else "逐条自动播放：跟全局开关")
-            win.destroy()
             try:
-                self.root.lift()
+                self.b_auto.configure(text="逐条挑…（%d 条自动播）" % n)
             except Exception:
                 pass
+            self.say("音视频自动播放：%d 条进页就播，%d 条点了才播"
+                     % (n, len(items) - n))
+            win.destroy()
 
         btn = tk.Frame(win, bg=BG)
         btn.pack(fill="x", padx=14, pady=(4, 12))
-        tk.Button(btn, text="确定", command=ok, font=("Microsoft YaHei UI", 10),
+        tk.Button(btn, text="就按这个转", command=ok, font=("Microsoft YaHei UI", 10),
                   bg=ACCENT, fg="#fff", relief="flat", activebackground="#1f5ae0",
                   activeforeground="#fff", padx=20, pady=4).pack(side="right")
         tk.Button(btn, text="取消", command=win.destroy,
                   font=("Microsoft YaHei UI", 10), bg="#e8ebf0", relief="flat",
                   activebackground="#dde1e8", padx=16, pady=4).pack(
             side="right", padx=8)
+        self._dlg_spec = None
+        self.root.wait_window(win)
+        try:
+            self.root.lift()
+        except Exception:
+            pass
+        return self._dlg_spec
+
+    def ask_media(self, p):
+        """转换前：有音视频就弹窗让用户定，返回 True 表示可以继续。"""
+        items = self._scan_or_warn(p)
+        if not items:
+            self.auto_map = None
+            return True
+        # 上次这个输出目录里的选择优先当默认，其次才是 PPT 自己的设置
+        out = self.out.get().strip()
+        if out:
+            try:
+                import json
+                with open(os.path.join(out, core.AUTOPLAY_NAME), encoding="utf-8") as f:
+                    saved = json.load(f)
+                for it in items:
+                    lst = saved.get(str(it["page"]))
+                    if lst is not None:
+                        idx = set(int(x) for x in lst)
+                        it["auto"] = it["i"] in idx
+                self.say("沿用上次这个目录里的自动播放选择（改了就按新的记）")
+            except Exception:
+                pass
+        spec = self.media_dialog(items, first=True)
+        if spec is None:
+            self.say("已取消：没有开始转换")
+            return False
+        return True
 
     def open_out(self):
         d = self.out.get().strip()
@@ -366,6 +448,9 @@ class App:
             return
         out = self.out.get().strip() or default_out(p)
         self.out.set(out)
+        # 有音视频就先弹窗：默认按 PPT 里的设置，用户定完再开始打包 HTML
+        if not self.ask_media(p):
+            return
         self.busy = True
         self.b_open.configure(state="disabled")
         self.b_export.configure(state="disabled")

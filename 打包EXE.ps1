@@ -1,12 +1,12 @@
-﻿# 轻阅 · PPT 阅读器 —— 一次打出全部发布形态
+# 轻阅 · PPT 阅读器 —— 一次打出全部发布形态
 # 用法（右键此文件 -> 使用 PowerShell 运行）：
 #   .\打包EXE.ps1                出「安装程序 + 便携版」
 #   .\打包EXE.ps1 -Single        再加上单文件 exe
 #   .\打包EXE.ps1 -NoInstaller   只出便携版（没装 Inno Setup 时用）
 #
 # 产物都在 dist\ 下：
-#   qingyue-v3.3.0-setup.exe    装到 %LOCALAPPDATA%\Programs\轻阅，免管理员
-#   qingyue-v3.3.0-portable.zip 解压即用，不写注册表
+#   qingyue-v3.4.0-setup.exe    装到 %LOCALAPPDATA%\Programs\轻阅，免管理员
+#   qingyue-v3.4.0-portable.zip 解压即用，不写注册表
 #   qingyue-single.exe          可选，塞 U 盘按一下就能跑
 #
 # 发版时版本号要改三处：这里、pptreader\__init__.py、安装程序.iss 里的 #define
@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
-$Version = '3.3.0'
+$Version = '3.4.0'
 $Name = '轻阅'
 
 function Find-Python {

@@ -31,7 +31,7 @@ python pptreader.py 家长会.pptx --no-fonts      # 等价于 --fonts off（体
 python pptreader.py 家长会.pptx -o D:\out --no-open
 python pptreader.py 家长会.pptx --media-limit 80   # 单文件模式下每个视频最大 80MB
 python pptreader.py 家长会.pptx --with-hidden   # 隐藏幻灯片也一起放（默认按 PowerPoint 放映跳过）
-python pptreader.py 家长会.pptx --no-autoplay   # 视频不自动播（默认进页就播）
+python pptreader.py 家长会.pptx --autoplay-list '{}'  # 全部改成点了才播（默认按 PPT 设置）
 python pptreader.py 家长会.pptx --pack zip-store  # 转完顺手打包（--pack none 就是不打包）
 python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第三方声明.txt」
 ```
@@ -88,9 +88,18 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 被容器裁掉一部分的图片，放大看到的是整张原图。小图标（宽 <140px 或高 <80px）不响应，
 免得误触；设置栏「其它」里有开关可以整个关掉；编辑模式（`E`）下双击仍是改文字。
 
-视频自动播放：默认开（界面上有勾选项，命令行用 `--no-autoplay` 关）。
-音频（PPT 里的 mp3/wav 等声音）默认是手动点按钮播；要让音频也进页自动播，
-界面上勾「音频进入本页自动播放」，或命令行加 `--audio-autoplay`。
+### 音视频自动播放：默认跟 PPT 一致（v3.4）
+
+转换前，只要稿子里有音视频，界面会**先弹一个窗**：列出每一页的每一条，默认勾选状态直接
+**按 PPT 里自己的播放设置**（PowerPoint 里设成"自动"的才勾上，设成"单击时"的不勾），
+旁边有「试看」按钮可以把这条解出来用系统播放器看一眼。确认后才开始打包 HTML。
+
+- 弹窗里能改：单条勾选、「按 PPT 设置」一键还原、「全部自动播 / 全部不自动播」；
+- 选择结果写进输出目录的 `autoplay.json`，下次转同一个目录默认沿用上次的选择；
+- 命令行：不给 `--autoplay-list` 时同样按 PPT 设置；想强改就传清单，例如
+  `--autoplay-list '{"17":[1]}'`（第 17 页第 2 条自动播，`"17":[]` 表示这页全都不自动播）；
+- PPT 里读不出来的条目按"点了才播"处理，最安全；
+- 界面上那两个全局勾选项（视频/音频进页自动播）现在只是**兜底**：没有逐条信息时才生效。
 
 浏览器有个硬规则——没有用户操作时不允许带声音自动播放，所以第一次进视频/音频页可能是静音在放，
 屏幕上会提示"已静音自动播放，点一下画面即可恢复声音"；你按任意键/点一下画面，声音立刻回来，
@@ -185,7 +194,7 @@ Windows runner 上打三件套并自动发一个同名 Release，版本号从 ta
 
 这一节是改代码的入口目录：新增模块、模块职责变化或文件改名时，**同一次提交里必须把这里改到与代码一致**。
 
-## 这一轮（v2.0 → v3.3）做了什么
+## 这一轮（v2.0 → v3.4）做了什么
 
 | 版本 | 内容 | 在哪 |
 | --- | --- | --- |
@@ -196,6 +205,7 @@ Windows runner 上打三件套并自动发一个同名 Release，版本号从 ta
 | 3.0.0 | 表格四个缺口 + 图表/SmartArt 转图 + 渐变字 | `render.py:_table`、`pptreader/office.py` |
 | 3.2.0 | 简易编辑（拖动/改字/导出 edits.json 与新 HTML） | `shell.py` 的 `EDIT_JS` |
 | 3.3.0 | 双击图片/视频放大查看（滚轮缩放、拖动平移、视频原地搬运） | `shell.py` 的 `#zoom` |
+| 3.4.0 | 自动播放默认跟 PPT 一致；转换前弹窗逐条确认，可试看 | `core.scan_media`/`ppt_autoplay_flags`、`gui.media_dialog` |
 
 ## 排版保真（2026-12-19 修正）
 
@@ -294,6 +304,7 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 | `v3.0.0` | 表格自绘 + 图表/艺术字转图（可选，需本机 PowerPoint） |
 | `v3.2.0` | EXE 内查看与简易编辑（拖动、改文字，旁挂 `edits.json`） |
 | `v3.3.0` | 双击图片/视频放大查看（滚轮缩放、拖动平移、`Esc` 关闭，可在设置里关） |
+| `v3.4.0` | 音视频自动播放默认按 PPT 设置；转换前弹窗逐条确认并可试看 |
 | `v4.0.0` | PPT 转视频，三种引擎自选（PowerPoint 导出 / HTML 录帧 / 静态快速）；ffmpeg 打进安装包与便携版；转换前确认是否播完再跳，背景音频跨页连续 |
 
 每个版本发布前都要过一遍 ROADMAP 里的「防崩总则」：新功能带开关、失败只降级不抛异常、
@@ -336,7 +347,7 @@ python pptreader.py deck.pptx --no-fonts        # same as --fonts off (smaller o
 python pptreader.py deck.pptx -o D:\out --no-open
 python pptreader.py deck.pptx --media-limit 80  # max video size per file in single-file mode
 python pptreader.py deck.pptx --with-hidden     # include hidden slides (skipped by default)
-python pptreader.py deck.pptx --no-autoplay     # don't autoplay video (on by default)
+python pptreader.py deck.pptx --autoplay-list '{}'  # make everything click-to-play (default: follow the deck)
 ```
 
 Output goes next to the source file, into `deck_阅读版\` containing `index.html` and `assets\`.
@@ -397,9 +408,18 @@ exactly where it belongs. Pictures that are cropped by their container show in f
 (under 140px wide or 80px tall) are ignored so you don't trigger it by accident; there is a switch
 under "Other" in the settings panel; in edit mode (`E`) double-click still edits text.
 
-Video autoplay is on by default (GUI checkbox, `--no-autoplay` to disable). Audio (mp3/wav embedded
-in the deck) is click-to-play by default; enable "autoplay audio on slide enter" in the GUI or pass
-`--audio-autoplay`.
+**Autoplay follows the deck by default (v3.4)**: before converting, if the deck has any audio or
+video the app pops up a confirmation window listing every clip. The checkboxes start from
+**PowerPoint's own setting for that clip** (automatic = checked, click-to-play = unchecked), and each
+row has a **试看 / preview** button that extracts the clip and opens it in your default player. The
+HTML is only built after you confirm.
+
+- Editable row by row, plus "按 PPT 设置" (reset to the deck's settings) and "全部自动播 / 全部不自动播";
+- The result is saved as `autoplay.json` in the output folder and reused next time;
+- CLI: without `--autoplay-list` the deck's own settings are used;
+  `--autoplay-list '{"17":[1]}'` forces item 2 on slide 17, `{"17":[]}` forces that page to click-to-play;
+- Clips whose setting can't be read are treated as click-to-play (the safe side);
+- The two global checkboxes (video / audio autoplay) are now only a fallback when no per-item info exists.
 
 Browsers refuse to autoplay *with sound* before any user interaction, so the first video/audio slide
 may start muted with a hint on screen ("playing muted — click anywhere to restore sound"). Any key
@@ -509,7 +529,7 @@ Manual dispatch falls back to 3.2.0.
 This section is the entry map for changing code: whenever a module is added, its responsibility
 shifts, or a file is renamed, **this list must be updated in the same commit**.
 
-## What this round (v2.0 → v3.3) added
+## What this round (v2.0 → v3.4) added
 
 | Version | Feature | Where |
 | --- | --- | --- |
@@ -520,6 +540,7 @@ shifts, or a file is renamed, **this list must be updated in the same commit**.
 | 3.0.0 | Four table gaps closed + charts/SmartArt as images + gradient text | `render.py:_table`, `pptreader/office.py` |
 | 3.2.0 | Simple editing (drag / retype / export edits.json and a new HTML) | `EDIT_JS` in `shell.py` |
 | 3.3.0 | Double-click a picture/video to zoom (wheel zoom, drag to pan, video moved in place) | `#zoom` in `shell.py` |
+| 3.4.0 | Autoplay defaults to the deck's own settings; confirmation dialog with preview before converting | `core.scan_media` / `ppt_autoplay_flags`, `gui.media_dialog` |
 
 ## Layout fidelity (fixes from 2026-12-19)
 
@@ -636,6 +657,7 @@ The construction plan for upcoming versions is in [ROADMAP.md](ROADMAP.md); scop
 | `v3.0.0` | Table gaps closed, charts/SmartArt/WordArt exported as images (optional, needs local PowerPoint), gradient text | done |
 | `v3.2.0` | In-exe viewing with simple editing (drag, edit text, export `edits.json` or a new HTML) | done |
 | `v3.3.0` | Double-click a picture/video to zoom (wheel zoom, drag to pan, `Esc` to close, switchable in settings) | done |
+| `v3.4.0` | Autoplay follows the deck; confirmation dialog with a preview button before the HTML is built | done |
 | `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); ffmpeg bundled into the installer and the portable build; confirm "wait for media to finish" before converting, background audio continues across slides | planned |
 
 Every release must pass the "don't break it" rules in ROADMAP: new features get switches, failures

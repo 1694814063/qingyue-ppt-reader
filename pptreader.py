@@ -135,8 +135,11 @@ def cli(argv):
     print("完成：%d 页，%.1f 秒，%.2f MB" % (r.slides, r.seconds, r.size / 1048576.0))
     if r.hidden:
         print("已跳过 %d 页隐藏幻灯片（要一起放加 --with-hidden）" % r.hidden)
-    print("视频自动播放：%s（关掉加 --no-autoplay）" % ("开" if autoplay else "关"))
-    print("音频自动播放：%s（打开加 --audio-autoplay）"
+    print("视频自动播放：%s（没给 --autoplay-list 时按 PPT 里的播放设置；"
+          "全局兜底 %s，关掉加 --no-autoplay）"
+          % ("按 PPT 设置" if auto_list is None else "按 --autoplay-list",
+             "开" if autoplay else "关"))
+    print("音频自动播放：全局兜底 %s（没给清单时同样按 PPT 设置）"
           % ("开" if audio_autoplay else "关"))
     print("字体策略：%s" % {"all": "全部字体", "free": "只嵌可自由分发的字体",
                             "off": "不嵌字体（用本机字体）"}[font_policy])

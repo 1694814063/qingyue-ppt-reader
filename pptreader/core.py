@@ -108,10 +108,44 @@ def notices_text():
 AUTOPLAY_NAME = "autoplay.json"
 
 
-def scan_media(pptx_path):
-    """扫出每页的音视频（顺序与渲染时一致），给「逐条自动播放」的界面用。
+def ppt_autoplay_flags(root):
+    """从一页 slide XML 里读 PPT 自己的音视频播放设置。
 
-    返回 [{"page":1,"i":0,"kind":"video"/"audio","name":"x.mp4","mb":12.3,"hidden":False}]
+    PowerPoint 把"进页就播"写成主时间轴里的 mediacall + ``cmd="playFrom(...)"``，
+    "点一下才播"写成 interactiveSeq 里 ``cmd="togglePause"``。返回 {spid: True/False}。
+    """
+    out = {}
+    if root is None:
+        return out
+    try:
+        for cmd in root.iter(P + "cmd"):
+            c = (cmd.get("cmd") or "").strip().lower()
+            if not c:
+                continue
+            spid = None
+            bh = cmd.find(P + "cBhvr")
+            if bh is not None:
+                tgt = bh.find(P + "tgtEl")
+                sp = tgt.find(P + "spTgt") if tgt is not None else None
+                if sp is not None:
+                    spid = sp.get("spid")
+            if not spid:
+                continue
+            if c.startswith("play"):
+                out[spid] = True
+            elif c == "togglepause":
+                out.setdefault(spid, False)
+    except Exception:
+        return out
+    return out
+
+
+def scan_media(pptx_path):
+    """扫出每页的音视频（顺序与渲染时一致），给「音视频自动播放」的界面用。
+
+    返回 [{"page":1,"i":0,"kind":"video"/"audio","name":"x.mp4","mb":12.3,
+           "hidden":False,"auto":True/False/None,"part":"ppt/media/x.mp4"}]
+    ``auto`` 就是 PPT 里这一条自己的设置（True 进页就播、False 点了才播、None 读不出来）。
     """
     pkg = Package(pptx_path)
     out = []
@@ -123,12 +157,17 @@ def scan_media(pptx_path):
             tree = root.find(P + "cSld/" + P + "spTree")
             if tree is None:
                 continue
+            flags = ppt_autoplay_flags(root)
             n = 0
             for pic in tree.iter(P + "pic"):
                 nv = pic.find(P + "nvPicPr")
                 nvpr = nv.find(P + "nvPr") if nv is not None else None
                 if nvpr is None:
                     continue
+                spid = None
+                cnv = nv.find(P + "cNvPr") if nv is not None else None
+                if cnv is not None:
+                    spid = cnv.get("id")
                 rid = None
                 for tag in ("videoFile", "audioFile", "quickTimeFile", "wavAudioFile"):
                     node = nvpr.find(A + tag)
@@ -149,7 +188,9 @@ def scan_media(pptx_path):
                             "kind": "audio" if ext in AUDIO_EXT else "video",
                             "name": os.path.basename(target),
                             "mb": round(size / 1048576.0, 2),
-                            "hidden": bool(pkg.is_hidden(part))})
+                            "hidden": bool(pkg.is_hidden(part)),
+                            "auto": flags.get(spid),
+                            "part": target})
                 n += 1
     finally:
         try:
@@ -157,6 +198,22 @@ def scan_media(pptx_path):
         except Exception:
             pass
     return out
+
+
+def autoplay_spec_from_ppt(pptx_path):
+    """把 PPT 自己的播放设置翻成「逐条清单」：{页号: [要自动播的序号]}。
+
+    只列有音视频的页；某页列表为空＝这页全都点了才播。读不出来的条目按"点了才播"处理。
+    """
+    spec = {}
+    for it in scan_media(pptx_path):
+        page = it["page"]
+        spec.setdefault(page, [])
+        if it.get("auto"):
+            spec[page].append(it["i"])
+    for page in spec:
+        spec[page] = sorted(spec[page])
+    return spec
 
 
 def _load_autoplay(out_dir):
@@ -220,10 +277,18 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
         mode = "single" if single else "multi"
         # 逐条自动播放：给了就用给的，没给就看输出目录里上次存的清单
         spec = autoplay_list
-        spec_from = "参数"
+        spec_from = "命令行给的清单"
         if spec is None:
             spec = _load_autoplay(out_dir)
             spec_from = "输出目录里的 %s" % AUTOPLAY_NAME
+        if spec is None:
+            # 没有人工清单就按 PPT 自己的播放设置：进页就播的那几条才自动播
+            try:
+                spec = autoplay_spec_from_ppt(pptx_path)
+                spec_from = "PPT 里的播放设置"
+            except Exception as exc:
+                spec = None
+                r.warnings.append("读不出 PPT 的自动播放设置：%s" % exc)
         auto_pages = {}
         if spec:
             for k, v in dict(spec).items():
@@ -235,7 +300,7 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
                     auto_pages[pno] = set(int(x) for x in (v or []))
                 except (TypeError, ValueError):
                     auto_pages[pno] = set()
-            say("逐条自动播放：按%s的清单处理 %d 页" % (spec_from, len(auto_pages)))
+            say("逐条自动播放：按%s处理，%d 页有音视频" % (spec_from, len(auto_pages)))
         say("正在解析版式与母版…")
         rd = Renderer(pkg, out_dir, mode=mode,
                       media_limit=int(media_limit_mb * 1024 * 1024) if single else 0,
