@@ -5,9 +5,9 @@
 #   .\打包EXE.ps1 -NoInstaller   只出便携版（没装 Inno Setup 时用）
 #
 # 产物都在 dist\ 下：
-#   轻阅-v3.2.0-安装程序.exe   装到 %LOCALAPPDATA%\Programs\轻阅，免管理员
-#   轻阅-v3.2.0-便携版.zip     解压即用，不写注册表
-#   轻阅单文件.exe             可选，塞 U 盘按一下就能跑
+#   qingyue-v3.2.0-setup.exe    装到 %LOCALAPPDATA%\Programs\轻阅，免管理员
+#   qingyue-v3.2.0-portable.zip 解压即用，不写注册表
+#   qingyue-single.exe          可选，塞 U 盘按一下就能跑
 #
 # 发版时版本号要改三处：这里、pptreader\__init__.py、安装程序.iss 里的 #define
 
@@ -66,7 +66,7 @@ foreach ($f in @('THIRD-PARTY-NOTICES.txt', 'README.md', '使用说明.txt')) {
 }
 
 # 2) 安装程序
-$setup = Join-Path $PSScriptRoot "dist\$Name-v$Version-安装程序.exe"
+$setup = Join-Path $PSScriptRoot "dist\qingyue-v$Version-setup.exe"
 if ($NoInstaller) {
     Write-Host '[2/4] 跳过安装程序（-NoInstaller）'
 } else {
@@ -83,7 +83,7 @@ if ($NoInstaller) {
 
 # 3) 便携版 zip
 Write-Host '[3/4] 打便携版 zip…'
-$zip = Join-Path $PSScriptRoot "dist\$Name-v$Version-便携版.zip"
+$zip = Join-Path $PSScriptRoot "dist\qingyue-v$Version-portable.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path $appDir -DestinationPath $zip -CompressionLevel Optimal
 

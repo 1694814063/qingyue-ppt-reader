@@ -99,24 +99,24 @@ jobs:
       - name: 编译安装程序
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "安装程序.iss"
-          IF (-not (Test-Path "dist\轻阅-v$env:APP_VERSION-安装程序.exe")) { throw "安装包没生成" }
+          IF (-not (Test-Path "dist\qingyue-v$env:APP_VERSION-setup.exe")) { throw "安装包没生成" }
 
       - name: 打便携版 zip
         run: |
-          COMPRESS-ARCHIVE -Path "dist\轻阅" -DestinationPath "dist\轻阅-v$env:APP_VERSION-便携版.zip" -CompressionLevel Optimal
+          COMPRESS-ARCHIVE -Path "dist\轻阅" -DestinationPath "dist\qingyue-v$env:APP_VERSION-portable.zip" -CompressionLevel Optimal
 
       - name: 打包单文件（可选产物）
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name qingyue-single --distpath dist\single --workpath build\single --specpath build\single --add-data "${{ github.workspace }}\THIRD-PARTY-NOTICES.txt;." --hidden-import pptreader --collect-submodules pptreader pptreader.py
-          COPY-ITEM "dist\single\qingyue-single.exe" "dist\轻阅单文件.exe" -Force
+          COPY-ITEM "dist\single\qingyue-single.exe" "dist\qingyue-single.exe" -Force
 
       - uses: actions/upload-artifact@v4
         with:
           name: qingyue-builds-${{ env.APP_VERSION }}
           path: |
-            dist/轻阅-v${{ env.APP_VERSION }}-安装程序.exe
-            dist/轻阅-v${{ env.APP_VERSION }}-便携版.zip
-            dist/轻阅单文件.exe
+            dist/qingyue-v${{ env.APP_VERSION }}-setup.exe
+            dist/qingyue-v${{ env.APP_VERSION }}-portable.zip
+            dist/qingyue-single.exe
           if-no-files-found: error
 
       - name: 打 tag 时自动挂到 Release（每版一个）
@@ -126,6 +126,6 @@ jobs:
           name: 轻阅 v${{ env.APP_VERSION }}
           generate_release_notes: false
           files: |
-            dist/轻阅-v${{ env.APP_VERSION }}-安装程序.exe
-            dist/轻阅-v${{ env.APP_VERSION }}-便携版.zip
-            dist/轻阅单文件.exe
+            dist/qingyue-v${{ env.APP_VERSION }}-setup.exe
+            dist/qingyue-v${{ env.APP_VERSION }}-portable.zip
+            dist/qingyue-single.exe

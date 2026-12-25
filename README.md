@@ -151,18 +151,20 @@ Inno Setup 编译 `安装程序.iss` → 打成便携版 zip。没装 Inno Setup
 （加 `-NoInstaller` 可以直接跳过）。发版时版本号要改三处：脚本顶部、`pptreader\__init__.py`、
 `安装程序.iss` 的 `#define`。
 
-**正式发布的产物形态**：从 v2.0.0 起，每个版本都出两个——
+**正式发布的产物形态**：从 v2.0.0 起，每个版本都出两个，**每版一个 Release**——
 
-- `轻阅-vX.Y.Z-安装程序.exe`：onedir 文件夹 + Inno Setup 安装包，装一次长期用（默认推荐），
+- `qingyue-vX.Y.Z-setup.exe`：onedir 文件夹 + Inno Setup 安装包，装一次长期用（默认推荐），
   装到 `%LOCALAPPDATA%\Programs\轻阅`，不需要管理员权限，带开始菜单/桌面快捷方式和卸载项；
-- `轻阅-vX.Y.Z-便携版.zip`：同一个文件夹打成 zip，解压即用，不写注册表、免管理员权限
+- `qingyue-vX.Y.Z-portable.zip`：同一个文件夹打成 zip，解压即用，不写注册表、免管理员权限
   （机房、教室电脑用这个）。
 
-轻量单文件版（`轻阅单文件.exe`，约 12MB）作为可选产物继续提供。两个必发产物同源同版本，
-配置统一放 `%APPDATA%\轻阅\`。
+轻量单文件版（`qingyue-single.exe`，约 12MB）作为可选产物继续提供。两个必发产物同源同版本，
+配置统一放 `%APPDATA%\轻阅\`。Release 里的文件名用 ASCII（中文名在部分浏览器/网盘/命令行
+下载时会被截断或乱码），安装后程序名和快捷方式仍然是「轻阅」。
 
-仓库还带了 GitHub Actions（`.github/workflows/build-exe.yml`），推 `v*` tag 时会在
-Windows runner 上自动打一个 exe 挂到 Release，也可以在 Actions 页手动触发。
+仓库还带了 GitHub Actions（`.github/workflows/build-exe.yml`）：推一个 `vX.Y.Z` tag 就在
+Windows runner 上打三件套并自动发一个同名 Release，版本号从 tag 取（构建时改写
+`__init__.py` 与 `安装程序.iss`）；也可以在 Actions 页手动触发（那时用 3.2.0 兜底）。
 
 ## 模块地图（每次更新都要同步这一节）
 
@@ -457,17 +459,23 @@ powershell -ExecutionPolicy Bypass -File 打包EXE.ps1
 The result, `dist\轻阅.exe`, is a single file you can copy to any PC without Python.
 (The author builds with Python 3.14 + PyInstaller 6.22; about 13 MB.)
 
-**Shipping format from v2.0.0 on** — every release ships two builds:
+**Shipping format from v2.0.0 on** — every version ships two builds, **one Release per version**:
 
-- `轻阅-vX.Y.Z-安装程序.exe` — onedir folder wrapped in an Inno Setup installer (recommended);
-- `轻阅-vX.Y.Z-便携版.zip` — the same folder zipped, no registry writes, no admin rights
+- `qingyue-vX.Y.Z-setup.exe` — onedir folder wrapped in an Inno Setup installer (recommended),
+  installs to `%LOCALAPPDATA%\Programs\轻阅` without admin rights, with Start-menu/desktop
+  shortcuts and an uninstaller;
+- `qingyue-vX.Y.Z-portable.zip` — the same folder zipped, no registry writes, no admin rights
   (use this on locked-down school machines).
 
-The lightweight single-file exe remains as an optional third build. Both required builds come from
-the same source and version; settings live in `%APPDATA%\轻阅\`.
+The lightweight single-file exe (`qingyue-single.exe`, ~12 MB) remains as an optional third build.
+Both required builds come from the same source and version; settings live in `%APPDATA%\轻阅\`.
+Release asset names are ASCII on purpose — non-ASCII names get truncated or garbled by some
+browsers, cloud drives and command-line downloaders — but the installed app is still named 轻阅.
 
-The repo also ships a GitHub Actions workflow (`.github/workflows/build-exe.yml`) that builds the exe
-on a Windows runner when a `v*` tag is pushed, or manually from the Actions tab.
+The repo also ships a GitHub Actions workflow (`.github/workflows/build-exe.yml`): pushing a
+`vX.Y.Z` tag builds all three on a Windows runner and publishes a Release with the same name,
+taking the version from the tag (it rewrites `__init__.py` and `安装程序.iss` at build time).
+Manual dispatch falls back to 3.2.0.
 
 ## Module map (keep this section in sync with every release)
 

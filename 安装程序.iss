@@ -1,4 +1,4 @@
-﻿; 轻阅 · PPT 阅读器 —— Inno Setup 安装程序脚本
+; 轻阅 · PPT 阅读器 —— Inno Setup 安装程序脚本
 ; 用 ISCC 编译：ISCC.exe 安装程序.iss
 ; 产物：dist\轻阅-v3.2.0-安装程序.exe
 ; 装到 %LOCALAPPDATA%\Programs\轻阅，不需要管理员权限。
@@ -24,7 +24,7 @@ DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=dist
-OutputBaseFilename=轻阅-v{#MyAppVersion}-安装程序
+OutputBaseFilename=qingyue-v{#MyAppVersion}-setup
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
