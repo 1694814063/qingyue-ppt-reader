@@ -39,10 +39,55 @@ body:not(.showap) .ap{display:none !important}
 .ap.playing span{opacity:.001}
 .ap.playing::after{content:"";position:absolute;inset:26%;border-left:7px solid #fff;
   border-right:7px solid #fff}
+/* ---- 批注层 ---- */
+#ink{position:fixed;inset:0;z-index:34;pointer-events:none;touch-action:none}
+#ink.on{pointer-events:auto;cursor:crosshair}
+#tools{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:45;
+  display:none;align-items:center;gap:6px;padding:7px 9px;border-radius:12px;
+  background:rgba(20,22,26,.94);box-shadow:0 8px 26px rgba(0,0,0,.45);color:#fff;
+  font:12px/1 "Microsoft YaHei UI",sans-serif}
+#tools.on{display:flex}
+#tools button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:8px;
+  min-width:32px;height:30px;font-size:14px;cursor:pointer;padding:0 8px;white-space:nowrap}
+#tools button:hover{background:rgba(255,255,255,.24)}
+#tools button.on{background:#3a86ff;box-shadow:0 0 0 1px rgba(255,255,255,.35) inset}
+#tools .cl{width:20px;height:20px;min-width:20px;border-radius:50%;border:2px solid rgba(255,255,255,.55);cursor:pointer;padding:0}
+#tools .cl.on{box-shadow:0 0 0 2px #3a86ff}
+#tools .sep{width:1px;height:22px;background:rgba(255,255,255,.18);margin:0 2px}
+#tools input[type=range]{width:74px;accent-color:#3a86ff}
+#tools .lbl{opacity:.7;padding:0 2px}
+/* ---- 边缘翻页键 ---- */
+#edge{position:fixed;top:50%;transform:translateY(-50%);z-index:31;display:flex;
+  flex-direction:column;gap:10px;opacity:0;transition:opacity .2s}
+body:hover #edge{opacity:.92}
+body.hide #edge,body.bare #edge{opacity:0 !important;pointer-events:none}
+body.keysright #edge{right:16px}
+body.keysleft #edge{left:16px}
+#edge button{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;
+  background:rgba(0,0,0,.42);color:#fff;font-size:17px;line-height:1;
+  backdrop-filter:blur(2px)}
+#edge button:hover{background:rgba(0,0,0,.62)}
+/* ---- 快速选页栏 ---- */
+#qb{position:fixed;left:0;right:0;bottom:0;height:132px;z-index:32;display:none;
+  gap:10px;padding:12px 14px;overflow-x:auto;overflow-y:hidden;align-items:center;
+  background:rgba(16,18,22,.96);box-shadow:0 -8px 26px rgba(0,0,0,.4)}
+#qb.on{display:flex}
+#qb .qt{position:relative;flex:0 0 auto;width:176px;height:99px;border-radius:6px;
+  overflow:hidden;cursor:pointer;background:#fff;border:2px solid transparent;
+  box-shadow:0 2px 8px rgba(0,0,0,.35)}
+#qb .qt:hover{border-color:rgba(58,134,255,.75)}
+#qb .qt.cur{border-color:#3a86ff}
+#qb .qt .ph{position:absolute;inset:0;background:#f2f3f5}
+#qb .qt .cn{position:absolute;right:3px;bottom:2px;font:11px/1 "Microsoft YaHei UI",sans-serif;
+  color:#fff;background:rgba(0,0,0,.5);border-radius:4px;padding:2px 4px}
 #toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:40;
   background:rgba(0,0,0,.74);color:#fff;font:14px/1.5 "Microsoft YaHei UI",sans-serif;
   padding:8px 14px;border-radius:6px;opacity:0;transition:opacity .25s;pointer-events:none}
 #toast.on{opacity:1}
+/* 选页栏打开时，别把画面底部压住：舞台上移、工具条与提示条整体抬高 */
+body.qbon .stage{top:calc(50% - 66px)}
+body.qbon #tools{bottom:148px}
+body.qbon #toast{bottom:150px}
 #gear{position:fixed;right:14px;top:14px;z-index:43;width:36px;height:36px;border-radius:50%;
   border:none;cursor:pointer;background:rgba(0,0,0,.5);color:#fff;font-size:17px;line-height:1;
   opacity:0;transition:opacity .2s}
@@ -149,7 +194,11 @@ JS = r"""
            vPause:(DEF.vPause!==0), vVol:(DEF.vVol==null?100:DEF.vVol),
            aAuto:!!DEF.aAuto, aLoop:!!DEF.aLoop, aVol:(DEF.aVol==null?100:DEF.aVol),
            aCross:(DEF.aCross!==0), aIcon:!!DEF.aIcon,
-           anim:(DEF.anim!==0)};
+           anim:(DEF.anim!==0),
+           /* v2.0 / v2.5 / v2.7 新增，都可关 */
+           ink:!!DEF.ink, keysSide:(DEF.keysSide||'right'), swipe:(DEF.swipe!==0),
+           qb:!!DEF.qb, tool:(DEF.tool||'pen'), inkW:(DEF.inkW||4),
+           inkC:(DEF.inkC||'#e8433a')};
   try{
     var _sv=JSON.parse(localStorage.getItem('qy:'+location.pathname)||'{}');
     for(var _k in _sv){ if(SET.hasOwnProperty(_k)) SET[_k]=_sv[_k]; }
@@ -173,6 +222,14 @@ JS = r"""
   }
   /* ---------------- 视频 ---------------- */
   function vidsIn(el){ return el ? [].slice.call(el.querySelectorAll('video')) : []; }
+  /* 单个媒体上的 data-auto 优先于全局开关：'1' 播、'0' 不播、没写才看全局 */
+  function mediaAuto(host, dflt){
+    if(!host||!host.getAttribute) return dflt;
+    var a=host.getAttribute('data-auto');
+    if(a===null||a==='') return dflt;
+    return a==='1';
+  }
+  function hostOf(el){ return el&&el.closest?el.closest('[data-mi]'):null; }
   function stopVids(el){
     if(!SET.vPause) return;
     vidsIn(el).forEach(function(v){ try{ v.pause(); }catch(e){} });
@@ -182,7 +239,7 @@ JS = r"""
     vidsIn(el).forEach(function(v){
       v.loop=!!SET.vLoop;
       v.volume=Math.max(0,Math.min(1,(SET.vVol||0)/100));
-      if(!SET.vAuto) return;
+      if(!mediaAuto(hostOf(v), SET.vAuto)) return;
       v.muted=!!SET.vMute;
       var p=v.play();
       if(p&&p.catch){
@@ -286,8 +343,9 @@ JS = r"""
     });
   }
   function startAudio(el){
-    if(staticMode||!SET.aAuto||!el) return;
+    if(staticMode||!el) return;
     [].slice.call(el.querySelectorAll('.ap')).forEach(function(btn){
+      if(!mediaAuto(hostOf(btn), SET.aAuto)) return;
       var a=audioFor(btn); if(!a) return;
       a.loop=!!SET.aLoop;
       a.volume=Math.max(0,Math.min(1,(SET.aVol||0)/100));
@@ -301,7 +359,8 @@ JS = r"""
   function startAllMedia(el){ startVids(el); startAudio(el); }
   function fit(){
     var pad = bare?0:26;
-    var s=Math.min((innerWidth-pad)/W,(innerHeight-(bare?0:44))/H);
+    var qbH = SET.qb?132:0;
+    var s=Math.min((innerWidth-pad)/W,(innerHeight-qbH-(bare?0:44))/H);
     if(s<=0) s=0.1;
     for(var i=0;i<slides.length;i++){
       var st=slides[i].querySelector('.stage');
@@ -389,6 +448,7 @@ JS = r"""
     }
     applyTransition(slides[cur]);
     startAllMedia(slides[cur]);
+    inkLoad(); qbMark();
     /* 刚才被浏览器拦住没播成的音频，趁这次按键/点击的用户手势补播 */
     if(pending.length){
       if(prevEl&&SET.aCross) askForAudio(prevEl);
@@ -474,6 +534,15 @@ JS = r"""
     else if(k==='Home'){ go(firstVis()); }
     else if(k==='End'){ go(lastVis()); }
     else if(k==='n'||k==='N'){ if(notesEl) notesEl.classList.toggle('on'); }
+    else if(k==='d'||k==='D'){ inkSet(!SET.ink); }
+    else if(k==='q'||k==='Q'){ applyQb(!SET.qb); }
+    else if(SET.ink && k>='1' && k<='7'){
+      inkTool(['pen','hl','line','arrow','rect','ellipse','eraser'][parseInt(k,10)-1]);
+    }
+    else if(SET.ink && k==='Delete'){ INK.pages[cur]=[]; inkLoad(); }
+    else if(SET.ink && (e.ctrlKey||e.metaKey) && (k==='z'||k==='Z')){
+      var a0=INK.pages[cur]||[]; if(a0.length){ a0.pop(); inkLoad(); } e.preventDefault();
+    }
     else if(k==='s'||k==='S'){ setPanel(!panel.classList.contains('on')); }
     else if(k==='f'||k==='F'||k==='F5'){ e.preventDefault(); toggleFull(); }
     else if(k==='Escape'){
@@ -502,7 +571,9 @@ JS = r"""
 
   document.addEventListener('click',function(e){
     if(followLink(e)) return;
-    if(e.target.closest && e.target.closest('#bar,#notes,#panel,#gear,video,.ap,a')) return;
+    if(SET.ink) return;                       /* 批注模式下点击＝画画，不翻页 */
+    if(Date.now()-swipedAt<400) return;       /* 刚滑动过，别再算一次点击 */
+    if(e.target.closest && e.target.closest('#bar,#notes,#panel,#gear,#tools,#qb,#edge,video,.ap,a')) return;
     advance();
   });
   window.addEventListener('wheel',function(e){
@@ -537,6 +608,260 @@ JS = r"""
       } else a.pause();
     });
   });
+
+  /* ================= v2.0 批注 / 荧光笔 ================= */
+  var inkEl=document.getElementById('ink'),
+      inkCtx=inkEl?inkEl.getContext('2d'):null,
+      toolsEl=document.getElementById('tools');
+  var INK={pages:{}, live:null, erasing:false};
+
+  function inkSize(){
+    if(!inkEl||!inkCtx) return;
+    var dpr=window.devicePixelRatio||1;
+    inkEl.width=Math.round(innerWidth*dpr);
+    inkEl.height=Math.round(innerHeight*dpr);
+    inkEl.style.width=innerWidth+'px';
+    inkEl.style.height=innerHeight+'px';
+    inkCtx.setTransform(dpr,0,0,dpr,0,0);
+    inkLoad();
+  }
+  function inkStrokes(){ if(!INK.pages[cur]) INK.pages[cur]=[]; return INK.pages[cur]; }
+  function inkDraw(s){
+    var c=inkCtx; if(!c||!s||!s.pts||!s.pts.length) return;
+    var p=s.pts, i;
+    c.save();
+    c.globalAlpha=(s.alpha==null?1:s.alpha);
+    c.strokeStyle=s.color; c.fillStyle=s.color;
+    c.lineWidth=s.w; c.lineCap='round'; c.lineJoin='round';
+    if(s.tool==='pen'||s.tool==='hl'){
+      if(p.length===1){ c.beginPath(); c.arc(p[0][0],p[0][1],Math.max(1,s.w/2),0,Math.PI*2); c.fill(); }
+      else{
+        c.beginPath(); c.moveTo(p[0][0],p[0][1]);
+        for(i=1;i<p.length;i++) c.lineTo(p[i][0],p[i][1]);
+        c.stroke();
+      }
+    } else if(s.tool==='line'||s.tool==='arrow'){
+      var a=p[0], b=p[p.length-1];
+      c.beginPath(); c.moveTo(a[0],a[1]); c.lineTo(b[0],b[1]); c.stroke();
+      if(s.tool==='arrow'){
+        var ang=Math.atan2(b[1]-a[1],b[0]-a[0]), hl=Math.max(11,s.w*3.2);
+        c.beginPath();
+        c.moveTo(b[0],b[1]); c.lineTo(b[0]-hl*Math.cos(ang-0.42), b[1]-hl*Math.sin(ang-0.42));
+        c.moveTo(b[0],b[1]); c.lineTo(b[0]-hl*Math.cos(ang+0.42), b[1]-hl*Math.sin(ang+0.42));
+        c.stroke();
+      }
+    } else if(s.tool==='rect'||s.tool==='ellipse'){
+      var a2=p[0], b2=p[p.length-1];
+      var x=Math.min(a2[0],b2[0]), y=Math.min(a2[1],b2[1]);
+      var w=Math.abs(b2[0]-a2[0]), h=Math.abs(b2[1]-a2[1]);
+      if(s.tool==='rect') c.strokeRect(x,y,w,h);
+      else{
+        c.beginPath();
+        c.ellipse(x+w/2,y+h/2,Math.max(.5,w/2),Math.max(.5,h/2),0,0,Math.PI*2);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+  function inkLoad(){
+    if(!inkCtx) return;
+    inkCtx.clearRect(0,0,innerWidth,innerHeight);
+    var arr=INK.pages[cur]||[], i;
+    for(i=0;i<arr.length;i++) inkDraw(arr[i]);
+    if(INK.live) inkDraw(INK.live);
+  }
+  function segDist(px,py,x1,y1,x2,y2){
+    var dx=x2-x1, dy=y2-y1, L=dx*dx+dy*dy;
+    var t=L?Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/L)):0;
+    return Math.hypot(px-(x1+t*dx), py-(y1+t*dy));
+  }
+  function inkHit(s,x,y){
+    var p=s.pts, tol=Math.max(9,s.w/2+6);
+    if(!p||!p.length) return false;
+    if(p.length===1) return Math.hypot(x-p[0][0],y-p[0][1])<tol;
+    for(var i=1;i<p.length;i++){
+      if(segDist(x,y,p[i-1][0],p[i-1][1],p[i][0],p[i][1])<tol) return true;
+    }
+    if(s.tool==='rect'||s.tool==='ellipse'){
+      var a=p[0], b=p[p.length-1];
+      var x1=Math.min(a[0],b[0]), x2=Math.max(a[0],b[0]);
+      var y1=Math.min(a[1],b[1]), y2=Math.max(a[1],b[1]);
+      return x>=x1&&x<=x2&&y>=y1&&y<=y2;
+    }
+    return false;
+  }
+  function inkEraseAt(x,y){
+    var arr=INK.pages[cur]||[];
+    for(var i=arr.length-1;i>=0;i--){
+      if(inkHit(arr[i],x,y)){ arr.splice(i,1); inkLoad(); return true; }
+    }
+    return false;
+  }
+  function inkSync(){
+    if(toolsEl){
+      toolsEl.classList.toggle('on', !!SET.ink);
+      [].slice.call(toolsEl.querySelectorAll('[data-tool]')).forEach(function(b){
+        b.classList.toggle('on', b.getAttribute('data-tool')===SET.tool);
+      });
+      [].slice.call(toolsEl.querySelectorAll('.cl')).forEach(function(b){
+        b.classList.toggle('on', b.getAttribute('data-color')===SET.inkC);
+      });
+      var w=document.getElementById('inkw'); if(w) w.value=SET.inkW;
+    }
+    if(inkEl) inkEl.classList.toggle('on', !!SET.ink);
+    document.body.classList.toggle('inking', !!SET.ink);
+  }
+  function inkSet(on){
+    SET.ink=!!on; saveSet(); inkSync();
+    if(SET.ink) toast('批注已开：直接在页面上画，D 键退出');
+  }
+  function inkTool(t){ SET.tool=t; saveSet(); inkSync(); }
+  if(inkEl){
+    inkEl.addEventListener('pointerdown',function(e){
+      if(!SET.ink) return;
+      e.preventDefault(); e.stopPropagation();
+      try{ inkEl.setPointerCapture(e.pointerId); }catch(err){}
+      if(SET.tool==='eraser'){ INK.erasing=inkEraseAt(e.clientX,e.clientY); return; }
+      INK.live={tool:SET.tool, color:SET.inkC,
+                w:(SET.tool==='hl'?SET.inkW*3:SET.inkW),
+                alpha:(SET.tool==='hl'?0.32:1),
+                pts:[[e.clientX,e.clientY]]};
+      inkLoad();
+    });
+    inkEl.addEventListener('pointermove',function(e){
+      if(!SET.ink) return;
+      if(SET.tool==='eraser'){ if(INK.erasing) inkEraseAt(e.clientX,e.clientY); return; }
+      if(!INK.live) return;
+      var p=INK.live.pts;
+      if(INK.live.tool==='pen'||INK.live.tool==='hl') p.push([e.clientX,e.clientY]);
+      else { if(p.length<2) p.push([e.clientX,e.clientY]); else p[1]=[e.clientX,e.clientY]; }
+      inkLoad();
+    });
+    inkEl.addEventListener('pointerup',function(e){
+      if(!SET.ink) return;
+      INK.erasing=false;
+      if(!INK.live) return;
+      INK.live.pts.push([e.clientX,e.clientY]);
+      inkStrokes().push(INK.live);
+      INK.live=null; inkLoad();
+    });
+    inkEl.addEventListener('pointercancel',function(){
+      INK.live=null; INK.erasing=false; inkLoad();
+    });
+    inkEl.addEventListener('contextmenu',function(e){
+      if(!SET.ink) return;
+      e.preventDefault(); inkEraseAt(e.clientX,e.clientY);
+    });
+  }
+  if(toolsEl){
+    [].slice.call(toolsEl.querySelectorAll('[data-tool]')).forEach(function(b){
+      b.addEventListener('click',function(e){ e.stopPropagation(); inkTool(b.getAttribute('data-tool')); });
+    });
+    [].slice.call(toolsEl.querySelectorAll('.cl')).forEach(function(b){
+      b.addEventListener('click',function(e){
+        e.stopPropagation(); SET.inkC=b.getAttribute('data-color'); saveSet(); inkSync();
+      });
+    });
+    var wEl=document.getElementById('inkw');
+    if(wEl) wEl.addEventListener('input',function(){ SET.inkW=parseInt(wEl.value,10)||4; saveSet(); });
+    var uEl=document.getElementById('inkUndo');
+    if(uEl) uEl.addEventListener('click',function(e){
+      e.stopPropagation(); var arr=INK.pages[cur]||[];
+      if(arr.length){ arr.pop(); inkLoad(); }
+    });
+    var cEl=document.getElementById('inkClear');
+    if(cEl) cEl.addEventListener('click',function(e){
+      e.stopPropagation(); INK.pages[cur]=[]; inkLoad(); toast('本页批注已清空');
+    });
+    var xEl=document.getElementById('inkClose');
+    if(xEl) xEl.addEventListener('click',function(e){ e.stopPropagation(); inkSet(false); });
+    toolsEl.addEventListener('pointerdown',function(e){ e.stopPropagation(); });
+  }
+
+  /* ================= v2.5 翻页键换边 / 滑动换页 ================= */
+  function applyKeysSide(){
+    document.body.classList.toggle('keysright', SET.keysSide!=='left');
+    document.body.classList.toggle('keysleft', SET.keysSide==='left');
+  }
+  var ePrev=document.getElementById('ePrev'), eNext=document.getElementById('eNext');
+  if(ePrev) ePrev.addEventListener('click',function(e){ e.stopPropagation(); back(); });
+  if(eNext) eNext.addEventListener('click',function(e){ e.stopPropagation(); advance(); });
+  var swipeStart=null, swipedAt=0;
+  document.addEventListener('pointerdown',function(e){
+    if(!SET.swipe||SET.ink) return;
+    if(e.target.closest && e.target.closest('#bar,#panel,#tools,#qb,#gear,#edge,video,.ap,a')) return;
+    swipeStart={x:e.clientX,y:e.clientY,t:Date.now()};
+  });
+  document.addEventListener('pointerup',function(e){
+    if(!swipeStart) return;
+    var st=swipeStart; swipeStart=null;
+    if(Date.now()-st.t>900) return;
+    var dx=e.clientX-st.x, dy=e.clientY-st.y;
+    var ax=Math.abs(dx), ay=Math.abs(dy);
+    if(Math.max(ax,ay)<70) return;
+    if(ax>ay*1.3){ step(dx<0?1:-1); swipedAt=Date.now(); }
+    else if(ay>ax*1.3){ step(dy<0?1:-1); swipedAt=Date.now(); }
+  });
+
+  /* ================= v2.7 快速选页栏 ================= */
+  function qbScale(){
+    var qb=document.getElementById('qb'); if(!qb||!qb.__built) return;
+    var k=176/(window.__W__||960);
+    [].slice.call(qb.querySelectorAll('.ph')).forEach(function(el){
+      el.style.transform='scale('+k+')';
+    });
+  }
+  function qbBuild(){
+    var qb=document.getElementById('qb'); if(!qb||qb.__built) return;
+    qb.__built=true;
+    var sw=window.__W__||960, sh=window.__H__||540;
+    for(var i=0;i<slides.length;i++){
+      if(slides[i].getAttribute('data-hidden')==='1') continue;
+      var d=document.createElement('div');
+      d.className='qt';
+      d.setAttribute('data-i',i);
+      var inner=document.createElement('div');
+      inner.className='ph';
+      inner.style.cssText='position:absolute;left:0;top:0;width:'+sw+'px;height:'+sh+'px;'+
+                          'transform-origin:0 0;overflow:hidden;background:#fff';
+      inner.innerHTML=slides[i].innerHTML;
+      [].slice.call(inner.querySelectorAll('video,audio,.ap')).forEach(function(m){
+        if(m.parentNode) m.parentNode.removeChild(m);
+      });
+      [].slice.call(inner.querySelectorAll('.stage')).forEach(function(st){
+        st.style.transform='translate(-50%,-50%)';
+      });
+      d.appendChild(inner);
+      var num=document.createElement('span');
+      num.className='cn'; num.textContent=vpos(i);
+      d.appendChild(num);
+      qb.appendChild(d);
+    }
+    qb.addEventListener('click',function(e){
+      var t=e.target.closest?e.target.closest('.qt'):null;
+      if(!t) return;
+      e.stopPropagation();
+      go(parseInt(t.getAttribute('data-i'),10));
+    });
+    qbScale();
+  }
+  function qbMark(){
+    var qb=document.getElementById('qb');
+    if(!qb||!qb.classList.contains('on')) return;
+    [].slice.call(qb.querySelectorAll('.qt')).forEach(function(el){
+      var on=parseInt(el.getAttribute('data-i'),10)===cur;
+      el.classList.toggle('cur',on);
+      if(on&&el.scrollIntoView) el.scrollIntoView({block:'nearest',inline:'center'});
+    });
+  }
+  function applyQb(on){
+    var qb=document.getElementById('qb'); if(!qb) return;
+    SET.qb=!!on; saveSet();
+    if(SET.qb){ qbBuild(); qb.classList.add('on'); qbScale(); qbMark(); }
+    else qb.classList.remove('on');
+    document.body.classList.toggle('qbon', SET.qb);
+    inkSize(); fit();
+  }
 
   var start=parseInt((location.hash||'').replace('#',''),10)||1;
   var vtot=0; for(var i=0;i<slides.length;i++) if(!isHid(i)) vtot++;
@@ -614,10 +939,26 @@ JS = r"""
     } else if(slides[cur]) resetSteps();
   });
   document.body.classList.toggle('anim', !staticMode && !!SET.anim);
+  /* ---- v2.0 / v2.5 / v2.7 的设置项 ---- */
+  bindCheck('pInk','ink',function(){ inkSync(); });
+  bindCheck('pSwipe','swipe');
+  bindCheck('pQb','qb',function(){ applyQb(SET.qb); });
+  var pKR=document.getElementById('pKeysR'), pKL=document.getElementById('pKeysL');
+  function setKeysSide(v){
+    SET.keysSide=v; saveSet(); applyKeysSide();
+    if(pKR) pKR.checked=(v!=='left');
+    if(pKL) pKL.checked=(v==='left');
+  }
+  if(pKR){ pKR.checked=(SET.keysSide!=='left');
+    pKR.addEventListener('change',function(){ if(pKR.checked) setKeysSide('right'); }); }
+  if(pKL){ pKL.checked=(SET.keysSide==='left');
+    pKL.addEventListener('change',function(){ if(pKL.checked) setKeysSide('left'); }); }
   applyVolumes();
   go(start-1,true);
   fit();
   if(slides.length){ setTimeout(fit,60); setTimeout(fit,400); }
+  inkSize(); inkSync(); applyKeysSide(); applyQb(SET.qb);
+  window.addEventListener('resize',function(){ inkSize(); qbScale(); });
 })();
 """
 
@@ -647,6 +988,21 @@ PANEL = """<button id="gear" title="设置（S）">⚙</button>
   </div>
 
   <div class="grp">
+    <h3>批注</h3>
+    <label><input type="checkbox" id="pInk">批注模式（D 开／关）</label>
+    <p class="hint">开了直接在页面上画：画面底部工具条选笔／荧光笔／直线／箭头／矩形／椭圆／橡皮，
+      1–7 切工具，Ctrl+Z 撤销，Delete 清本页。批注只存在这次放映里，不写回 HTML。</p>
+  </div>
+
+  <div class="grp">
+    <h3>翻页</h3>
+    <label><input type="checkbox" id="pSwipe">滑动换页（上／下／左／右拖一下）</label>
+    <label><input type="checkbox" id="pKeysR">翻页按钮放右侧</label>
+    <label><input type="checkbox" id="pKeysL">翻页按钮放左侧</label>
+    <label><input type="checkbox" id="pQb">显示快速选页栏（Q）</label>
+  </div>
+
+  <div class="grp">
     <h3>其它</h3>
     <label><input type="checkbox" id="tAnim">页面切换与入场动画</label>
     <p class="hint">设置会自动记住。按 S 开关本面板，Esc 关闭。</p>
@@ -654,9 +1010,284 @@ PANEL = """<button id="gear" title="设置（S）">⚙</button>
 </div>"""
 
 
+TOOLS = """<div id="tools">
+  <button data-tool="pen" title="自由笔（1）">✎</button>
+  <button data-tool="hl" title="荧光笔（2）">▤</button>
+  <span class="sep"></span>
+  <button data-tool="line" title="直线（3）">╱</button>
+  <button data-tool="arrow" title="箭头（4）">→</button>
+  <button data-tool="rect" title="矩形（5）">▭</button>
+  <button data-tool="ellipse" title="椭圆（6）">◯</button>
+  <button data-tool="eraser" title="橡皮（7，右键也可擦）">⌫</button>
+  <span class="sep"></span>
+  <span class="cl" data-color="#e8433a" style="background:#e8433a"></span>
+  <span class="cl" data-color="#ffd400" style="background:#ffd400"></span>
+  <span class="cl" data-color="#22c55e" style="background:#22c55e"></span>
+  <span class="cl" data-color="#3a86ff" style="background:#3a86ff"></span>
+  <span class="cl" data-color="#111111" style="background:#111111"></span>
+  <span class="cl" data-color="#ffffff" style="background:#ffffff"></span>
+  <span class="sep"></span>
+  <input id="inkw" type="range" min="1" max="18" value="4" title="粗细">
+  <span class="sep"></span>
+  <button id="inkUndo" title="撤销（Ctrl+Z）">↶</button>
+  <button id="inkClear" title="清空本页">清空</button>
+  <button id="inkClose" title="退出批注（D）">✕</button>
+</div>"""
+
+EDGE = """<div id="edge">
+  <button id="ePrev" title="上一页（←）">‹</button>
+  <button id="eNext" title="下一页（→）">›</button>
+</div>
+<div id="qb"></div>"""
+
+# ---------------------------------------------------------------- v3.2 简易编辑
+EDIT_CSS = """
+/* ---- v3.2 简易编辑 ---- */
+body.editing #book{cursor:default}
+body.editing .slide.on .s{cursor:move;outline:1px dashed rgba(58,134,255,.55);outline-offset:0}
+body.editing .slide.on .s.txt{cursor:text}
+body.editing .slide.on .s[contenteditable="true"]{outline:2px solid #3a86ff;cursor:text}
+#editbar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:60;
+  display:none;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;
+  background:rgba(20,22,26,.95);color:#fff;box-shadow:0 8px 26px rgba(0,0,0,.45);
+  font:12px/1.2 "Microsoft YaHei UI",sans-serif}
+body.editing #editbar{display:flex}
+#editbar button{background:rgba(255,255,255,.12);color:#fff;border:0;border-radius:8px;
+  padding:6px 10px;font:12px/1 "Microsoft YaHei UI",sans-serif;cursor:pointer;white-space:nowrap}
+#editbar button:hover{background:rgba(255,255,255,.24)}
+#editbar button.main{background:#3a86ff}
+#editbar .st{opacity:.75;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+"""
+
+EDIT_BAR = """<div id="editbar">
+  <span class="st" id="edSt">编辑模式：拖动元素改位置，双击文字直接改</span>
+  <button id="edSave" class="main">保存</button>
+  <button id="edOut">导出 edits.json</button>
+  <button id="edIn">导入 edits.json</button>
+  <button id="edHtml">导出为新 HTML</button>
+  <button id="edReset">还原</button>
+  <button id="edQuit">退出编辑（E）</button>
+  <input id="edFile" type="file" accept=".json,application/json" style="display:none">
+</div>"""
+
+EDIT_JS = r"""
+/* ================= v3.2 简易编辑（旁挂，不改原始 index.html） =================
+   改动只写 localStorage 和用户主动导出的文件；原始 HTML 一个字节都不动。
+   单文件版/页数过多时不启用：__EDITABLE__ 为 0 时按 E 只会提示。 */
+(function(){
+  var on = false, KEY = 'qy-edits:' + location.pathname, DATA = {}, timer = 0;
+  var bar = document.getElementById('editbar'), st = document.getElementById('edSt');
+  function say(t){ if(st) st.textContent = t; }
+  function slidesEl(){ return [].slice.call(document.querySelectorAll('#book .slide')); }
+  function els(si){
+    var sl = slidesEl()[si]; if(!sl) return [];
+    return [].slice.call(sl.querySelectorAll('.s'));
+  }
+  function load(){
+    try{ DATA = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; }catch(e){ DATA = {}; }
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(DATA)); return true; }catch(e){ return false; }
+  }
+  function changes(){
+    var n = 0, k, p;
+    for(p in DATA){ for(k in DATA[p]) n++; }
+    return n;
+  }
+  function apply(){
+    var p, k, si, el, it;
+    for(p in DATA){
+      si = parseInt(p, 10); if(isNaN(si)) continue;
+      var arr = els(si);
+      for(k in DATA[p]){
+        el = arr[parseInt(k, 10)]; it = DATA[p][k];
+        if(!el || !it) continue;
+        if(it.dx || it.dy) el.style.translate = (it.dx||0) + 'px ' + (it.dy||0) + 'px';
+        if(typeof it.txt === 'string') el.innerText = it.txt;
+      }
+    }
+  }
+  function hasMedia(el){
+    return !!(el.querySelector('video,audio,table,.ap,canvas'));
+  }
+  function markText(){
+    slidesEl().forEach(function(sl){
+      [].slice.call(sl.querySelectorAll('.s')).forEach(function(el){
+        if(!hasMedia(el) && el.textContent && el.textContent.trim()) el.classList.add('txt');
+      });
+    });
+  }
+  function note(si, ei, patch){
+    DATA[si] = DATA[si] || {};
+    var cur = DATA[si][ei] || {};
+    for(var k in patch) cur[k] = patch[k];
+    DATA[si][ei] = cur;
+    clearTimeout(timer);
+    timer = setTimeout(function(){
+      if(save()) say('已自动保存 · 共 ' + changes() + ' 处修改（E 退出）');
+      else say('保存失败：浏览器不让写本地存储');
+    }, 250);
+  }
+  function slideIndex(el){
+    var sl = el.closest ? el.closest('.slide') : null;
+    return sl ? slidesEl().indexOf(sl) : -1;
+  }
+  /* ---- 拖动 ---- */
+  var drag = null;
+  document.addEventListener('pointerdown', function(e){
+    if(!on || !e.target || !e.target.closest) return;
+    if(e.target.closest('#editbar')) return;
+    var el = e.target.closest('#book .slide.on .s');
+    if(!el) return;
+    var si = slideIndex(el), arr = els(si), ei = arr.indexOf(el);
+    if(si < 0 || ei < 0) return;
+    if(hasMedia(el) || el.getAttribute('contenteditable') === 'true') return;
+    e.preventDefault(); e.stopPropagation();
+    var cur = (DATA[si] && DATA[si][ei]) || {};
+    drag = {el: el, si: si, ei: ei, x: e.clientX, y: e.clientY,
+            dx: cur.dx || 0, dy: cur.dy || 0};
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+  }, true);
+  document.addEventListener('pointermove', function(e){
+    if(!drag) return;
+    e.preventDefault(); e.stopPropagation();
+    var dx = drag.dx + (e.clientX - drag.x), dy = drag.dy + (e.clientY - drag.y);
+    drag.el.style.translate = dx + 'px ' + dy + 'px';
+    drag.now = [dx, dy];
+  }, true);
+  document.addEventListener('pointerup', function(e){
+    if(!drag) return;
+    e.preventDefault(); e.stopPropagation();
+    var d = drag; drag = null;
+    if(d.now) note(d.si, d.ei, {dx: Math.round(d.now[0]), dy: Math.round(d.now[1])});
+  }, true);
+  /* ---- 改字 ---- */
+  document.addEventListener('dblclick', function(e){
+    if(!on || !e.target || !e.target.closest) return;
+    var el = e.target.closest('#book .slide.on .s');
+    if(!el || hasMedia(el)) return;
+    e.preventDefault(); e.stopPropagation();
+    if(el.getAttribute('contenteditable') === 'true') return;
+    el.setAttribute('contenteditable', 'true');
+    el.focus();
+    try{
+      var r = document.createRange(); r.selectNodeContents(el);
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    }catch(err){}
+  }, true);
+  document.addEventListener('blur', function(e){
+    var el = e.target;
+    if(!on || !el || !el.getAttribute || el.getAttribute('contenteditable') !== 'true') return;
+    el.removeAttribute('contenteditable');
+    var si = slideIndex(el), ei = els(si).indexOf(el);
+    if(si < 0 || ei < 0) return;
+    note(si, ei, {txt: el.innerText.replace(/\u00a0/g, ' ')});
+  }, true);
+  document.addEventListener('keydown', function(e){
+    if(!on) return;
+    var t = e.target;
+    if(t && t.getAttribute && t.getAttribute('contenteditable') === 'true'){
+      if(e.key === 'Escape'){ t.blur(); }
+      e.stopPropagation();
+      return;
+    }
+    if(e.key === 'e' || e.key === 'E'){ e.preventDefault(); e.stopPropagation(); toggle(false); }
+  }, true);
+  document.addEventListener('click', function(e){
+    if(!on || !e.target || !e.target.closest) return;
+    if(e.target.closest('#editbar')) return;
+    if(e.target.closest('#book')){ e.stopPropagation(); }
+  }, true);
+  /* ---- 面板按钮 ---- */
+  function download(name, text, mime){
+    var b = new Blob([text], {type: mime || 'application/json;charset=utf-8'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function toggle(v){
+    if(v === undefined) v = !on;
+    if(v && window.__EDITABLE__ !== 1){
+      say('这个文件不支持编辑（单文件版或页数太多），只能放映');
+      return;
+    }
+    on = !!v;
+    document.body.classList.toggle('editing', on);
+    if(on){
+      load(); markText(); apply();
+      say('编辑模式：拖动元素改位置，双击文字直接改（共 ' + changes() + ' 处修改）');
+    } else {
+      save();
+    }
+  }
+  function bind(id, fn){
+    var el = document.getElementById(id);
+    if(el) el.addEventListener('click', function(e){ e.stopPropagation(); fn(); });
+  }
+  bind('edSave', function(){
+    say(save() ? ('已保存 · ' + changes() + ' 处修改') : '保存失败：浏览器不让写本地存储');
+  });
+  bind('edOut', function(){
+    save();
+    download('edits.json', JSON.stringify(DATA, null, 1));
+    say('已导出 edits.json（放到 index.html 旁边也认，方便备份）');
+  });
+  bind('edIn', function(){
+    var f = document.getElementById('edFile'); if(f) f.click();
+  });
+  var fileEl = document.getElementById('edFile');
+  if(fileEl) fileEl.addEventListener('change', function(){
+    var f = fileEl.files && fileEl.files[0]; if(!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      try{
+        var obj = JSON.parse(String(rd.result || '{}'));
+        for(var p in obj){ DATA[p] = obj[p]; }
+        save(); apply();
+        say('已导入 · 共 ' + changes() + ' 处修改');
+      }catch(err){ say('这个 JSON 读不懂：' + err.message); }
+    };
+    rd.readAsText(f, 'utf-8');
+    fileEl.value = '';
+  });
+  bind('edHtml', function(){
+    save();
+    var doc = document.documentElement.cloneNode(true);
+    [].slice.call(doc.querySelectorAll('[contenteditable]')).forEach(function(el){
+      el.removeAttribute('contenteditable');
+    });
+    var eb = doc.querySelector('#editbar'); if(eb) eb.remove();
+    doc.querySelector('body') && doc.querySelector('body').classList.remove('editing');
+    var html = '<!DOCTYPE html>\n' + doc.outerHTML;
+    download('index-edited.html', html, 'text/html;charset=utf-8');
+    say('已导出 index-edited.html（原文件没动）');
+  });
+  bind('edReset', function(){
+    DATA = {}; save();
+    slidesEl().forEach(function(sl){
+      [].slice.call(sl.querySelectorAll('.s')).forEach(function(el){
+        el.style.translate = ''; el.removeAttribute('contenteditable');
+      });
+    });
+    location.reload();
+  });
+  bind('edQuit', function(){ toggle(false); });
+  document.addEventListener('keydown', function(e){
+    if(on) return;
+    var t = e.target;
+    if(t && (t.tagName === 'INPUT' || t.getAttribute && t.getAttribute('contenteditable') === 'true')) return;
+    if(e.key === 'e' || e.key === 'E'){ e.preventDefault(); toggle(true); }
+  });
+  if(new URLSearchParams(location.search).get('edit') === '1') toggle(true);
+  else if(window.__EDITABLE__ === 1){ load(); apply(); }
+})();
+"""
+
+
 def build_html(title, slides_html, fontface_css="", notes=None, meta=None,
                width=960, height=540, hidden=None, autoplay=True,
-               audio_autoplay=False, notice=True):
+               audio_autoplay=False, notice=True, editable=False):
     notes = notes or []
     hidden = hidden or [False] * len(slides_html)
     meta = meta or []
@@ -683,12 +1314,16 @@ def build_html(title, slides_html, fontface_css="", notes=None, meta=None,
 <html lang="zh-CN"><head><meta charset="utf-8">
 {banner}<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title>
-<style>{fontface}{css}</style></head>
+<style>{fontface}{css}{editcss}</style></head>
 <body>
 <div id="book">{body}</div>
+<canvas id="ink"></canvas>
 <div id="notes"></div>
 <div id="toast"></div>
+{tools}
+{edge}
 {panel}
+{editbar}
 <div id="bar">
   <button id="prev" title="上一页（←）">◀</button>
   <button id="next" title="下一页（→ / 空格）">▶</button>
@@ -697,8 +1332,9 @@ def build_html(title, slides_html, fontface_css="", notes=None, meta=None,
   <button id="full" title="全屏放映（F / F5，双击画面也可）">⛶</button>
 </div>
 <script>window.__W__={w};window.__H__={h};window.__NOTES__={notes};
-window.__META__={meta};window.__SET__={setv};</script>
+window.__META__={meta};window.__SET__={setv};window.__EDITABLE__={editable};</script>
 <script>{js}</script>
+<script>{editjs}</script>
 </body></html>""".format(banner=banner, title=title.replace("<", "&lt;"),
                          fontface=fontface_css, css=CSS, body=body,
                          total=(len([x for x in hidden if not x]) or total),
@@ -706,6 +1342,10 @@ window.__META__={meta};window.__SET__={setv};</script>
                                           "aCross": 1,
                                           "aAuto": 1 if audio_autoplay else 0},
                                          ensure_ascii=False),
-                         panel=PANEL,
+                         panel=PANEL, tools=TOOLS, edge=EDGE,
+                         editcss=EDIT_CSS if editable else "",
+                         editbar=EDIT_BAR if editable else "",
+                         editjs=EDIT_JS if editable else "",
+                         editable=1 if editable else 0,
                          w=width, h=height, notes=notes_js,
                          meta=meta_js, js=JS)

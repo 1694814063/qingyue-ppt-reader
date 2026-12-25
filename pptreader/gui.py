@@ -17,6 +17,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import core
 from . import pack as packmod
+from .office import available as office_available
 
 BG = "#f6f7f9"
 ACCENT = "#2b6cf6"
@@ -68,6 +69,10 @@ class App:
         self.notice_always = tk.BooleanVar(value=True)
         # 输出目录里附一份第三方声明（对外分发时用，默认附）
         self.with_notices = tk.BooleanVar(value=True)
+        # 图表/SmartArt 转图：默认关，要用 Office 才勾
+        self.office = tk.BooleanVar(value=False)
+        # 逐条自动播放：{页号(str): [媒体序号…]}，没设就 None（跟全局开关）
+        self.auto_map = {}
         # 打包：下拉里连「不打包」一起选，默认不打包
         self.pack_fmt = tk.StringVar(value=PACK_NONE)
         self._pack_map = dict((packmod.FORMATS[k], k) for k in packmod.ORDER
@@ -157,14 +162,28 @@ class App:
                        variable=self.with_hidden, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
             anchor="w", padx=12, pady=(2, 0))
+        self.b_office = tk.Checkbutton(
+            opt, text="用本机 PowerPoint 把图表/SmartArt 转成图片（默认关，转换时多开一次 Office）",
+            variable=self.office, bg=BG,
+            font=("Microsoft YaHei UI", 9), activebackground=BG)
+        self.b_office.pack(anchor="w", padx=12, pady=(2, 0))
+        if not office_available():
+            self.b_office.configure(state="disabled", fg="#8a909c",
+                                    text="用本机 PowerPoint 把图表/SmartArt 转成图片（本机没检测到 Office）")
         tk.Checkbutton(opt, text="视频进入本页自动播放（默认开）",
                        variable=self.autoplay, bg=BG,
                        font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
             anchor="w", padx=12, pady=(2, 0))
-        tk.Checkbutton(opt, text="音频进入本页自动播放（默认关）",
+        audio_row = tk.Frame(opt, bg=BG)
+        audio_row.pack(anchor="w", padx=12, pady=(2, 10), fill="x")
+        tk.Checkbutton(audio_row, text="音频进入本页自动播放（默认关）",
                        variable=self.audio_autoplay, bg=BG,
-                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(
-            anchor="w", padx=12, pady=(2, 10))
+                       font=("Microsoft YaHei UI", 9), activebackground=BG).pack(side="left")
+        self.b_auto = tk.Button(audio_row, text="逐条挑…", command=self.pick_autoplay,
+                                font=("Microsoft YaHei UI", 9), relief="flat",
+                                bg="#e8ebf0", activebackground="#dde1e8",
+                                padx=10, cursor="hand2")
+        self.b_auto.pack(side="left", padx=(10, 0))
 
         btns = tk.Frame(r, bg=BG)
         btns.pack(fill="x", padx=18, pady=(10, 4))
@@ -179,6 +198,11 @@ class App:
                                   relief="flat", activebackground="#dde1e8",
                                   padx=16, pady=7, cursor="hand2")
         self.b_export.pack(side="left", padx=8)
+        self.b_edit = tk.Button(btns, text="编辑版式…", command=self.open_edit,
+                                font=("Microsoft YaHei UI", 10), bg="#e8ebf0",
+                                relief="flat", activebackground="#dde1e8",
+                                padx=14, pady=7, cursor="hand2", state="disabled")
+        self.b_edit.pack(side="left", padx=(0, 8))
         tk.Button(btns, text="打开输出目录", command=self.open_out,
                   font=("Microsoft YaHei UI", 10), bg="#e8ebf0", relief="flat",
                   activebackground="#dde1e8", padx=14, pady=7, cursor="hand2").pack(
@@ -202,11 +226,112 @@ class App:
         if p:
             self.path.set(p)
             self.out.set(default_out(p))
+            self.auto_map = {}
+            try:
+                self.b_auto.configure(text="逐条挑…")
+            except Exception:
+                pass
 
     def pick_out(self):
         p = filedialog.askdirectory(title="选择输出目录")
         if p:
             self.out.set(p)
+
+    def pick_autoplay(self):
+        p = self.path.get().strip().strip('"')
+        if not p or not os.path.isfile(p):
+            messagebox.showinfo("先选文件", "先选一个 .pptx，再来挑哪条音视频自动播。")
+            return
+        try:
+            items = core.scan_media(p)
+        except Exception as exc:
+            messagebox.showerror("扫不动", "这个文件读不了音视频清单：%s" % exc)
+            return
+        if not items:
+            messagebox.showinfo("没有音视频", "这份稿子里没有音视频，用上面的全局开关就够。")
+            return
+
+        win = tk.Toplevel(self.root)
+        win.title("逐条选：哪个音视频进页就自动播")
+        win.configure(bg=BG)
+        win.geometry("580x540")
+        win.transient(self.root)
+        tk.Label(win, text="勾上的进到本页就自动播；没勾的点一下才播。"
+                           "整页都没改动就继续跟上面的两个全局开关。",
+                 bg=BG, font=("Microsoft YaHei UI", 9), fg="#4a505c",
+                 wraplength=540, justify="left").pack(anchor="w", padx=14, pady=(12, 6))
+        wrap = tk.Frame(win, bg=BG)
+        wrap.pack(fill="both", expand=True, padx=14)
+        cv = tk.Canvas(wrap, bg="#fff", highlightthickness=1,
+                       highlightbackground="#d6d9df")
+        sb = tk.Scrollbar(wrap, orient="vertical", command=cv.yview)
+        inner = tk.Frame(cv, bg="#fff")
+        inner.bind("<Configure>",
+                   lambda e: cv.configure(scrollregion=cv.bbox("all")))
+        cv.create_window((0, 0), window=inner, anchor="nw")
+        cv.configure(yscrollcommand=sb.set)
+        cv.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+
+        rows = []
+        for it in items:
+            dflt = self.autoplay.get() if it["kind"] == "video" else self.audio_autoplay.get()
+            v = tk.BooleanVar(value=bool(dflt))
+            rows.append((it, v))
+            txt = "第 %d 页 · %s · %s · %.2f MB%s" % (
+                it["page"], "视频" if it["kind"] == "video" else "音频",
+                it["name"] or "（无名）", it["mb"],
+                "（隐藏页）" if it["hidden"] else "")
+            tk.Checkbutton(inner, text=txt, variable=v, bg="#fff",
+                           font=("Microsoft YaHei UI", 9), activebackground="#fff",
+                           anchor="w").pack(fill="x", padx=6, pady=1)
+
+        row = tk.Frame(win, bg=BG)
+        row.pack(fill="x", padx=14, pady=(10, 4))
+
+        def bulk(kind, val):
+            for it, v in rows:
+                if kind == "*" or it["kind"] == kind:
+                    v.set(val)
+
+        for txt, kind, val in (("视频全勾", "video", True),
+                               ("视频全不勾", "video", False),
+                               ("音频全勾", "audio", True),
+                               ("音频全不勾", "audio", False),
+                               ("全部清空", "*", False)):
+            tk.Button(row, text=txt, command=lambda k=kind, b=val: bulk(k, b),
+                      font=("Microsoft YaHei UI", 9), relief="flat", bg="#e8ebf0",
+                      activebackground="#dde1e8", padx=8).pack(side="left", padx=(0, 6))
+
+        def ok():
+            spec = {}
+            for it, v in rows:
+                dflt = self.autoplay.get() if it["kind"] == "video" else self.audio_autoplay.get()
+                if bool(v.get()) != bool(dflt):
+                    spec.setdefault(it["page"], [])
+                    if v.get():
+                        spec[it["page"]].append(it["i"])
+            self.auto_map = dict((str(k), sorted(v)) for k, v in spec.items())
+            n = sum(len(v) for v in spec.values())
+            self.b_auto.configure(text=("逐条挑…（%d 页 / %d 条）" % (len(spec), n))
+                                  if spec else "逐条挑…")
+            self.say("逐条自动播放：%d 页、%d 条会进页就播" % (len(spec), n) if spec
+                     else "逐条自动播放：跟全局开关")
+            win.destroy()
+            try:
+                self.root.lift()
+            except Exception:
+                pass
+
+        btn = tk.Frame(win, bg=BG)
+        btn.pack(fill="x", padx=14, pady=(4, 12))
+        tk.Button(btn, text="确定", command=ok, font=("Microsoft YaHei UI", 10),
+                  bg=ACCENT, fg="#fff", relief="flat", activebackground="#1f5ae0",
+                  activeforeground="#fff", padx=20, pady=4).pack(side="right")
+        tk.Button(btn, text="取消", command=win.destroy,
+                  font=("Microsoft YaHei UI", 10), bg="#e8ebf0", relief="flat",
+                  activebackground="#dde1e8", padx=16, pady=4).pack(
+            side="right", padx=8)
 
     def open_out(self):
         d = self.out.get().strip()
@@ -261,6 +386,8 @@ class App:
                              font_policy=policy,
                              notice=not is_self_use(),
                              with_notices=self.with_notices.get(),
+                             autoplay_list=(self.auto_map or None),
+                             office=self.office.get(),
                              pack_fmt=self._pack_map.get(self.pack_fmt.get()),
                              progress=lambda t: self.root.after(0, self.say, t))
             self.root.after(0, self._done, r, out, open_after)
@@ -299,7 +426,28 @@ class App:
             self.say("· 提示：" + w)
         if open_after:
             core.open_reader(r.html_path, fullscreen=True)
-            self.say("已在放映窗口打开。← → 翻页，F 全屏，N 看备注。")
+            self.say("已在放映窗口打开。← → 翻页，F 全屏，N 看备注，D 批注，Q 选页。")
+        self.last_result = r
+        try:
+            state = "normal" if getattr(r, "editable", False) else "disabled"
+            self.b_edit.configure(state=state)
+        except Exception:
+            pass
+        if not getattr(r, "editable", False):
+            self.say("这份不支持简易编辑（单文件版、页数超过 60 或 HTML 太大），只能放映。")
+
+    def open_edit(self):
+        r = getattr(self, "last_result", None)
+        if not r or not r.ok:
+            messagebox.showinfo("先转一次", "先转换成功，再来编辑版式。")
+            return
+        if not getattr(r, "editable", False):
+            messagebox.showinfo("这份不能编辑",
+                                "单文件版、页数超过 60 或 HTML 超过 80MB 的只放映，不支持编辑。")
+            return
+        core.open_reader(r.html_path, fullscreen=False, edit=True)
+        self.say("已打开编辑窗口：拖动元素改位置，双击文字直接改，"
+                 "改完点「导出为新 HTML」可以另存一份。")
 
 
 def run():

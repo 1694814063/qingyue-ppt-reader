@@ -17,9 +17,12 @@ r"""轻阅 · PPT 阅读器 —— 入口。
     python pptreader.py 福.pptx -o D:\out --no-open
     python pptreader.py 福.pptx --pack zip-store   # 顺便打包（none 就是不打包）
     python pptreader.py 福.pptx --no-notices       # 输出目录里不附第三方声明
+    python pptreader.py 福.pptx --office           # 借本机 PowerPoint 把图表/SmartArt 转图
+    python pptreader.py 福.pptx --autoplay-list '{"17":[1]}'   # 逐条指定哪几个媒体自动播
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 
@@ -43,6 +46,8 @@ def cli(argv):
     pack_fmt = None
     font_policy = "all"
     with_notices = True
+    office = False
+    auto_list = None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -83,6 +88,20 @@ def cli(argv):
                 pack_fmt = None
         elif a == "--no-notices":
             with_notices = False
+        elif a in ("--office", "--charts"):
+            office = True
+        elif a in ("--autoplay-list", "--autoplay-json"):
+            i += 1
+            arg = argv[i] if i < len(argv) else ""
+            try:
+                if arg and os.path.isfile(arg):
+                    with open(arg, encoding="utf-8") as f:
+                        auto_list = json.load(f)
+                elif arg:
+                    auto_list = json.loads(arg)
+            except Exception as exc:
+                print("--autoplay-list 读不懂：%s" % exc)
+                return 2
         elif a == "--no-open":
             do_open = False
         elif a in ("--media-limit",):
@@ -108,7 +127,8 @@ def cli(argv):
                 media_limit_mb=media, progress=lambda t: print("  " + t),
                 with_hidden=with_hidden, autoplay=autoplay,
                 audio_autoplay=audio_autoplay, font_policy=font_policy,
-                with_notices=with_notices, pack_fmt=pack_fmt)
+                with_notices=with_notices, pack_fmt=pack_fmt,
+                autoplay_list=auto_list, office=office)
     if not r.ok:
         print("失败：" + r.error)
         return 1

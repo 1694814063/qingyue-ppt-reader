@@ -10,17 +10,22 @@
 """转换流水线：pptx -> 可放映的 HTML。"""
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
 import time
 
-from .ooxml import P, A, ln, Package
-from .render import Renderer, emu2px
+from .ooxml import P, A, R, ln, Package
+from .render import Renderer, emu2px, AUDIO_EXT
 from .fonts import FontBook, is_common
 from . import shell
+from . import office
 
 NOTICES_NAME = "第三方声明.txt"
+# v3.2 简易编辑的硬上限：单文件版不给编辑；页数或 HTML 体积超过就只读
+EDIT_MAX_PAGES = 60
+EDIT_MAX_BYTES = 80 * 1024 * 1024
 
 
 class Result:
@@ -39,6 +44,7 @@ class Result:
         self.pack_path = ""     # 打包后的文件（没打包则为空）
         self.pack_size = 0
         self.notices_path = ""  # 附在输出目录里的第三方声明（没附则为空）
+        self.editable = False   # 这份 HTML 能不能用 E 键进简易编辑
 
 
 def _notes_texts(pkg, slide_part):
@@ -99,11 +105,88 @@ def notices_text():
     return ""
 
 
+AUTOPLAY_NAME = "autoplay.json"
+
+
+def scan_media(pptx_path):
+    """扫出每页的音视频（顺序与渲染时一致），给「逐条自动播放」的界面用。
+
+    返回 [{"page":1,"i":0,"kind":"video"/"audio","name":"x.mp4","mb":12.3,"hidden":False}]
+    """
+    pkg = Package(pptx_path)
+    out = []
+    try:
+        for page, part in enumerate(pkg.slide_parts(), 1):
+            root = pkg.xml(part)
+            if root is None:
+                continue
+            tree = root.find(P + "cSld/" + P + "spTree")
+            if tree is None:
+                continue
+            n = 0
+            for pic in tree.iter(P + "pic"):
+                nv = pic.find(P + "nvPicPr")
+                nvpr = nv.find(P + "nvPr") if nv is not None else None
+                if nvpr is None:
+                    continue
+                rid = None
+                for tag in ("videoFile", "audioFile", "quickTimeFile", "wavAudioFile"):
+                    node = nvpr.find(A + tag)
+                    if node is None:
+                        continue
+                    rid = node.get(R + "link") or node.get(R + "embed")
+                    if rid:
+                        break
+                if not rid:
+                    continue
+                target = pkg.target_of(part, rid) or ""
+                ext = os.path.splitext(target)[1].lower()
+                try:
+                    size = pkg.size_of(target)
+                except Exception:
+                    size = 0
+                out.append({"page": page, "i": n,
+                            "kind": "audio" if ext in AUDIO_EXT else "video",
+                            "name": os.path.basename(target),
+                            "mb": round(size / 1048576.0, 2),
+                            "hidden": bool(pkg.is_hidden(part))})
+                n += 1
+    finally:
+        try:
+            pkg.close()
+        except Exception:
+            pass
+    return out
+
+
+def _load_autoplay(out_dir):
+    p = os.path.join(out_dir, AUTOPLAY_NAME)
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _office_shots(pptx_path, pages, say=None):
+    """借 PowerPoint 导出整页图，返回 {页号: png}；不可用就返回空。"""
+    say = say or (lambda *a, **k: None)
+    if not office.available():
+        say("本机没有检测到 PowerPoint，图表保持占位框")
+        return {}
+    try:
+        return office.export_slides(pptx_path, pages, width=1920, height=1080,
+                                    log=say)
+    except Exception as exc:
+        say("PowerPoint 转图异常：%s" % exc)
+        return {}
+
+
 def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             media_limit_mb=40, progress=None, open_after=False,
             with_hidden=False, autoplay=True, audio_autoplay=False,
             font_policy="all", notice=True, with_notices=True,
-            pack_fmt=None, pack_level=6):
+            autoplay_list=None, pack_fmt=None, pack_level=6, office=False):
     t0 = time.time()
     r = Result()
     say = progress or (lambda *a, **k: None)
@@ -135,10 +218,28 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             return r
         os.makedirs(out_dir, exist_ok=True)
         mode = "single" if single else "multi"
+        # 逐条自动播放：给了就用给的，没给就看输出目录里上次存的清单
+        spec = autoplay_list
+        spec_from = "参数"
+        if spec is None:
+            spec = _load_autoplay(out_dir)
+            spec_from = "输出目录里的 %s" % AUTOPLAY_NAME
+        auto_pages = {}
+        if spec:
+            for k, v in dict(spec).items():
+                try:
+                    pno = int(k)
+                except (TypeError, ValueError):
+                    continue
+                try:
+                    auto_pages[pno] = set(int(x) for x in (v or []))
+                except (TypeError, ValueError):
+                    auto_pages[pno] = set()
+            say("逐条自动播放：按%s的清单处理 %d 页" % (spec_from, len(auto_pages)))
         say("正在解析版式与母版…")
         rd = Renderer(pkg, out_dir, mode=mode,
                       media_limit=int(media_limit_mb * 1024 * 1024) if single else 0,
-                      embed_fonts=embed_fonts)
+                      embed_fonts=embed_fonts, auto_pages=auto_pages)
         rd.slide_index = dict((p, i) for i, p in enumerate(all_parts))
         cols = []
         metas = []
@@ -155,6 +256,49 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             if meta.get("steps"):
                 anim_pages += 1
                 step_total += len(meta["steps"])
+        # 图表 / SmartArt / 嵌入对象：先用占位框跑完一遍，再看要不要借 PowerPoint 转图。
+        # 转图成功就只重渲染那几页，失败保持占位框，绝不阻断整份转换。
+        if rd.raster_req:
+            if office:
+                say("借本机 PowerPoint 导出图表/SmartArt（%d 页）…" % len(rd.raster_req))
+                shots = _office_shots(pptx_path, sorted(rd.raster_req), say)
+                if shots:
+                    wpx = emu2px(rd.sw)
+                    hpx = emu2px(rd.sh)
+                    for no, png in shots.items():
+                        try:
+                            with open(png, "rb") as f:
+                                data = f.read()
+                            url = rd.assets.path_for(data, "img", ".png")
+                        except Exception as exc:
+                            r.warnings.append("第 %d 页图表转图失败：%s" % (no, exc))
+                            continue
+                        rd.raster[no] = (url, wpx, hpx)
+                    healed = 0
+                    for idx, part in enumerate(parts):
+                        no = idx + 1
+                        if no not in rd.raster:
+                            continue
+                        html, meta = rd.render_slide(part, no, hidden=part in skip)
+                        meta["hidden"] = part in skip
+                        cols[idx] = html
+                        metas[idx] = meta
+                        healed += 1
+                    if healed:
+                        say("已把 %d 页里的图表/SmartArt 换成图片" % healed)
+                        left = sorted(set(rd.raster_req) - set(rd.raster))
+                        if left:
+                            r.warnings.append("第 %s 页的图表没转成功，仍是占位框"
+                                              % "、".join(str(x) for x in left))
+                    else:
+                        r.warnings.append("图表转图没成功，保留占位框")
+                else:
+                    r.warnings.append("没能借 PowerPoint 转图（没装 Office 或导出失败），"
+                                      "图表与 SmartArt 仍是占位框")
+            else:
+                need = "、".join(sorted(set(rd.raster_labels.values())))
+                r.warnings.append("%s仍是占位框：可在设置里勾选"
+                                  "「用本机 PowerPoint 处理图表与艺术字」后重转" % need)
         say("整理字体…")
         notes = []
         for part in parts:
@@ -172,7 +316,7 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             if fb.add(name):
                 picked.append(name)
         r.fonts = picked
-        r.warnings = list(rd.warnings) + list(fb.warnings)
+        r.warnings = r.warnings + list(rd.warnings) + list(fb.warnings)
         if fb.skipped:
             r.warnings.append("为遵守字体授权，未内置：%s（这类字体只能在本机放映时用，"
                               "生成的文件要公开传播请接受字形略有差异）"
@@ -184,6 +328,8 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
         height = emu2px(rd.sh)
         width = max(1, int(round(width * 1.0)))
         height = max(1, int(round(height * 1.0)))
+        # v3.2：单文件版与超过 60 页的课件不给编辑（改起来容易乱，也怕卡）
+        editable = (not single) and len(parts) <= EDIT_MAX_PAGES
         html = shell.build_html(_doc_title(pkg, pptx_path), cols,
                                 hidden=[bool(m.get("hidden")) for m in metas],
                                 fontface_css="".join(fb.css),
@@ -191,12 +337,38 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
                                 width=width, height=height,
                                 autoplay=autoplay,
                                 audio_autoplay=audio_autoplay,
-                                notice=notice)
+                                notice=notice, editable=editable)
         r.anim_pages = anim_pages
         r.anim_steps = step_total
         html_path = os.path.join(out_dir, "index.html")
         with open(html_path, "w", encoding="utf-8", newline="\n") as f:
             f.write(html)
+        if editable:
+            try:
+                if os.path.getsize(html_path) > EDIT_MAX_BYTES:
+                    # HTML 太大（多半是嵌了字体/小图），编辑模式会遇到卡顿，直接关掉
+                    html = shell.build_html(_doc_title(pkg, pptx_path), cols,
+                                            hidden=[bool(m.get("hidden")) for m in metas],
+                                            fontface_css="".join(fb.css),
+                                            notes=notes, meta=metas,
+                                            width=width, height=height,
+                                            autoplay=autoplay,
+                                            audio_autoplay=audio_autoplay,
+                                            notice=notice, editable=False)
+                    with open(html_path, "w", encoding="utf-8", newline="\n") as f:
+                        f.write(html)
+                    editable = False
+            except OSError:
+                pass
+        r.editable = editable
+        if auto_pages:
+            try:
+                with open(os.path.join(out_dir, AUTOPLAY_NAME), "w",
+                          encoding="utf-8", newline="\n") as f:
+                    json.dump(dict((str(k), sorted(v)) for k, v in auto_pages.items()),
+                              f, ensure_ascii=False, indent=1)
+            except OSError:
+                pass
         if with_notices:
             text = notices_text()
             if text:
@@ -255,14 +427,21 @@ def convert(pptx_path, out_dir, single=False, embed_fonts=True,
             pass
 
 
-def open_reader(html_path, fullscreen=True):
-    """优先用 Edge/Chrome 的应用窗口放映（没有地址栏），否则回退默认浏览器。"""
+def open_reader(html_path, fullscreen=True, edit=False):
+    """优先用 Edge/Chrome 的应用窗口放映（没有地址栏），否则回退默认浏览器。
+
+    edit=True 时用窗口模式（不占全屏）打开简易编辑：E 键进出、拖动改位置、
+    双击改字，改动只存在浏览器本地，可导出 edits.json / 新 HTML。
+    """
     import subprocess
     import sys
     import webbrowser
     from urllib.parse import quote
-    url = "file:///%s?bare=1&wantfs=1#1" % quote(
-        html_path.replace("\\", "/").lstrip("/"), safe="/:")
+    qs = "?bare=1&wantfs=1" + ("&edit=1" if edit else "")
+    url = "file:///%s%s#1" % (quote(
+        html_path.replace("\\", "/").lstrip("/"), safe="/:"), qs)
+    if edit:
+        fullscreen = False
 
     if sys.platform.startswith("win"):
         cands = [
@@ -295,6 +474,6 @@ def open_reader(html_path, fullscreen=True):
                 except OSError:
                     continue
     try:
-        return webbrowser.open(url.replace("?bare=1&wantfs=1", ""))
+        return webbrowser.open(url.replace(qs, ""))
     except Exception:
         return False

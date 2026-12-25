@@ -19,6 +19,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 按 tag 定版本号（每版一个 Release，产物名跟着 tag 走）
+        shell: pwsh
+        run: |
+          $ref = "${{ github.ref_name }}"
+          if ($ref -match '^v(\d+\.\d+\.\d+)$') { $ver = $Matches[1] } else { $ver = '3.2.0' }
+          "APP_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          (Get-Content 'pptreader/__init__.py' -Raw) -replace '__version__ = "[0-9.]+"', "__version__ = `"$ver`"" |
+            Set-Content 'pptreader/__init__.py' -NoNewline -Encoding utf8
+          (Get-Content '安装程序.iss' -Raw) -replace '#define MyAppVersion "[0-9.]+"', "#define MyAppVersion `"$ver`"" |
+            Set-Content '安装程序.iss' -NoNewline -Encoding utf8
+          Write-Host "本次构建版本：$ver"
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
@@ -42,7 +54,7 @@ jobs:
           assert 'name="generator"' not in h2
           print("smoke ok")
 
-      - name: 界面选项冒烟（字体三选一 / 打包可选 / 声明开关）
+      - name: 界面选项冒烟（字体三选一 / 打包可选 / 声明开关 / 编辑与逐条播放入口）
         shell: python
         run: |
           import tkinter as tk
@@ -55,6 +67,7 @@ jobs:
           assert a._pack_choices[0] == PACK_NONE
           assert a._pack_map[PACK_NONE] is None
           assert a.with_notices.get() is True
+          assert hasattr(a, "office") and a.office.get() in (True, False)
           r.destroy()
           print("gui smoke ok")
 
@@ -63,36 +76,56 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "pyinstaller==6.22.3"
 
-      - name: 打包单文件 exe
+      - name: 打包 onedir（安装包与便携版共用）
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name qingyue --distpath dist --workpath build --specpath build --add-data "${{ github.workspace }}\THIRD-PARTY-NOTICES.txt;." --hidden-import pptreader --collect-submodules pptreader pptreader.py
+          python -m PyInstaller --noconfirm --clean --windowed --name qingyue --distpath dist --workpath build --specpath build --add-data "${{ github.workspace }}\THIRD-PARTY-NOTICES.txt;." --hidden-import pptreader --collect-submodules pptreader pptreader.py
+          RENAME-ITEM -LiteralPath "dist\qingyue" -NewName "轻阅"
+          COPY-ITEM THIRD-PARTY-NOTICES.txt "dist\轻阅\" -Force
+          COPY-ITEM README.md "dist\轻阅\" -Force
+          IF (Test-Path "使用说明.txt") { COPY-ITEM "使用说明.txt" "dist\轻阅\" -Force }
 
       - name: 第三方声明已随包
         shell: python
         run: |
           import os
-          # PyInstaller 把 --add-data 的内容放进 build/qingyue 的归档里，
-          # 这里只确认源文件确实存在且不为空（缺了 exe 就写不出声明）
           p = "THIRD-PARTY-NOTICES.txt"
           assert os.path.isfile(p) and os.path.getsize(p) > 500, "第三方声明缺失"
+          assert os.path.isfile("dist/轻阅/THIRD-PARTY-NOTICES.txt"), "onedir 里没有声明文件"
           print("notices ok", os.path.getsize(p), "bytes")
 
-      - name: 改回中文名
-        shell: python
+      - name: 安装 Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: 编译安装程序
         run: |
-          import shutil
-          shutil.copy("dist/qingyue.exe", "dist/轻阅.exe")
-          import os
-          print(os.path.getsize("dist/轻阅.exe"), "bytes")
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "安装程序.iss"
+          IF (-not (Test-Path "dist\轻阅-v$env:APP_VERSION-安装程序.exe")) { throw "安装包没生成" }
+
+      - name: 打便携版 zip
+        run: |
+          COMPRESS-ARCHIVE -Path "dist\轻阅" -DestinationPath "dist\轻阅-v$env:APP_VERSION-便携版.zip" -CompressionLevel Optimal
+
+      - name: 打包单文件（可选产物）
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name qingyue-single --distpath dist\single --workpath build\single --specpath build\single --add-data "${{ github.workspace }}\THIRD-PARTY-NOTICES.txt;." --hidden-import pptreader --collect-submodules pptreader pptreader.py
+          COPY-ITEM "dist\single\qingyue-single.exe" "dist\轻阅单文件.exe" -Force
 
       - uses: actions/upload-artifact@v4
         with:
-          name: qingyue-exe
-          path: dist/轻阅.exe
+          name: qingyue-builds-${{ env.APP_VERSION }}
+          path: |
+            dist/轻阅-v${{ env.APP_VERSION }}-安装程序.exe
+            dist/轻阅-v${{ env.APP_VERSION }}-便携版.zip
+            dist/轻阅单文件.exe
           if-no-files-found: error
 
-      - name: 打 tag 时自动挂到 Release
+      - name: 打 tag 时自动挂到 Release（每版一个）
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/轻阅.exe
+          name: 轻阅 v${{ env.APP_VERSION }}
+          generate_release_notes: false
+          files: |
+            dist/轻阅-v${{ env.APP_VERSION }}-安装程序.exe
+            dist/轻阅-v${{ env.APP_VERSION }}-便携版.zip
+            dist/轻阅单文件.exe

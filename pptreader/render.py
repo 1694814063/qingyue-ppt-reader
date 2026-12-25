@@ -298,6 +298,9 @@ def parse_rpr(r):
     fill = r.find(A + "solidFill")
     if fill is not None:
         d["color_el"] = fill
+    grad = r.find(A + "gradFill")
+    if grad is not None:
+        d["grad_el"] = grad
     hl = r.find(A + "highlight")
     if hl is not None:
         d["hl_el"] = hl
@@ -342,13 +345,18 @@ def ph_kind(ph):
 # ------------------------------------------------------------------ 渲染器
 class Renderer:
     def __init__(self, pkg: Package, out_dir, mode="multi",
-                 media_limit=40 * 1024 * 1024, embed_fonts=True):
+                 media_limit=40 * 1024 * 1024, embed_fonts=True,
+                 auto_pages=None):
         self.pkg = pkg
         self.out = out_dir
         self.assets = Assets(out_dir, mode, media_limit)
         self.theme = pkg.theme()
         self.sw, self.sh = pkg.slide_size()
         self.embed_fonts = embed_fonts
+        self.auto_pages = auto_pages or {}   # {页号: {媒体序号…}} 逐条自动播放
+        self.raster = {}                     # {页号: (url, 宽px, 高px)} 整页转图
+        self.raster_req = set()              # 需要整页转图的页号
+        self.raster_labels = {}              # 页号 -> 需要的对象类型说明
         self.warnings = []
         self._warned = set()
         self.used_fonts = {}
@@ -453,6 +461,23 @@ class Renderer:
                         "background-position:center" % url)
         return ""
 
+    def _grad_text_css(self, node):
+        """艺术字的渐变填充：CSS 里用 background-clip:text 近似。"""
+        if node is None:
+            return ""
+        stops = []
+        for gs in node.findall(A + "gsLst/" + A + "gs"):
+            pos = safe_float(gs.get("pos"), 0) / 1000.0
+            stops.append("%s %.2f%%" % (color_of(gs, self.theme, "#ffffff"), pos))
+        if len(stops) < 2:
+            return ""
+        lin = node.find(A + "lin")
+        ang = safe_float(lin.get("ang"), 5400000) / 60000.0 if lin is not None else 90
+        css_ang = (ang + 90) % 360
+        return ("background:linear-gradient(%.0fdeg,%s);-webkit-background-clip:text;"
+                "background-clip:text;color:transparent"
+                % (css_ang, ",".join(stops)))
+
     def _blip_url_any(self, rid, part):
         tp = self.pkg.target_of(part, rid)
         if not tp:
@@ -505,6 +530,8 @@ class Renderer:
         ctx = SlideCtx(pkg, part, self.theme, (self.sw, self.sh), levels,
                        ph_layout, ph_master)
         ctx.slide_no = number
+        ctx.media_n = 0
+        ctx.media = []
         trans = parse_transition(root, max(0, (number or 1) - 1))
         steps, _has = parse_timing(root, emu2px(self.sw), emu2px(self.sh))
         ctx.anim = shape_anim_map(steps)
@@ -527,6 +554,7 @@ class Renderer:
         html = ('<div class="stage" style="width:%.3fpx;height:%.3fpx;%s">%s</div>'
                 % (emu2px(self.sw), emu2px(self.sh), bg, "".join(chunks)))
         meta = {"trans": trans,
+                "media": ctx.media,
                 "steps": [{"auto": st["auto"], "delay": st["delay"],
                            "items": st["items"]} for st in steps]}
         return html, meta
@@ -1002,6 +1030,21 @@ class Renderer:
     # ---------------------------------------------------------- 音视频
     def _media(self, g, ctx, rid, part, poster, el=None):
         anim = self._anim_attr(el, ctx)
+        # 本页第几个媒体（从 0 起，按出现顺序），逐条自动播放靠它对齐
+        mi = getattr(ctx, "media_n", 0)
+        ctx.media_n = mi + 1
+        ext = ext_of(part) if part else ""
+        auto = None
+        page_auto = getattr(self, "auto_pages", {}) or {}
+        if ctx.slide_no in page_auto:
+            auto = 1 if mi in page_auto[ctx.slide_no] else 0
+        if not hasattr(ctx, "media"):
+            ctx.media = []
+        ctx.media.append({"i": mi,
+                          "kind": "audio" if ext in AUDIO_EXT else "video",
+                          "name": os.path.basename(part) if part else "",
+                          "auto": auto})
+        mi_attr = ' data-mi="%d"' % mi + ('' if auto is None else ' data-auto="%d"' % auto)
         url = self.assets.add_stream(self.pkg, part) if part else None
         if not url:
             rel = self.pkg.rels(ctx.part).get(rid)
@@ -1016,28 +1059,28 @@ class Renderer:
         if not url:
             self.warn("有音视频文件缺失，已用封面图代替")
             if poster:
-                return ('<div class="s" style="%s;overflow:hidden"><img src="%s" alt="" '
+                return ('<div class="s" style="%s;overflow:hidden"%s><img src="%s" alt="" '
                         'style="width:100%%;height:100%%;object-fit:fill"></div>'
-                        % (self._box_css(g), poster))
-            return ('<div class="s" style="%s;border:1px dashed #c8c8c8"></div>'
-                    % self._box_css(g))
+                        % (self._box_css(g), mi_attr, poster))
+            return ('<div class="s" style="%s;border:1px dashed #c8c8c8"%s></div>'
+                    % (self._box_css(g), mi_attr))
 
         ext = ext_of(part)
         if ext in AUDIO_EXT:
             la, lc = self._shape_link(el, ctx) if el is not None else ("", "")
-            return ('<div class="s%s" style="%s"%s%s>'
+            return ('<div class="s%s" style="%s"%s%s%s>'
                     '<div class="ap" data-src="%s" title="点击播放/暂停">'
                     '<span>\u25b6</span></div></div>'
-                    % (lc, self._box_css(g), anim, la, url))
+                    % (lc, self._box_css(g), anim, la, mi_attr, url))
 
         if ext not in VIDEO_OK:
             self.warn("视频格式 %s 浏览器可能无法播放（建议在 PPT 里改用 mp4/H.264）" % ext)
         pos = ('poster="%s" ' % poster) if poster else ""
         la, lc = self._shape_link(el, ctx) if el is not None else ("", "")
-        return ('<div class="s%s" style="%s;background:#000"%s%s>'
+        return ('<div class="s%s" style="%s;background:#000"%s%s%s>'
                 '<video class="mv" src="%s" %scontrols playsinline preload="metadata" '
                 'style="width:100%%;height:100%%;object-fit:contain"></video></div>'
-                % (lc, self._box_css(g), anim, la, url, pos))
+                % (lc, self._box_css(g), anim, la, mi_attr, url, pos))
 
     # ---------------------------------------------------------- 组合
     def _group(self, el, ctx):
@@ -1069,19 +1112,38 @@ class Renderer:
         tbl = el.find(".//" + A + "tbl")
         if tbl is not None:
             return self._table(tbl, g, ctx, el)
-        if el.find(".//" + A + "chart") is not None:
-            self.warn("图表（chart）暂不支持，已画占位框")
+        if (el.find(".//{http://schemas.openxmlformats.org/drawingml/2006/chart}chart")
+                is not None
+                or el.find(".//" + A + "chart") is not None):
             label = "图表"
         elif el.find(".//" + A + "relIds") is not None:
-            self.warn("SmartArt 暂不支持，已画占位框")
             label = "SmartArt"
         else:
-            self.warn("嵌入对象（OLE）暂不支持，已画占位框")
             label = "嵌入对象"
+        pic = self._raster_html(g, ctx)
+        if pic:
+            return pic
+        self.raster_req.add(ctx.slide_no)
+        self.raster_labels[ctx.slide_no] = label
         return ('<div class="s" style="%s;border:1px dashed #cacaca;'
                 'display:flex;align-items:center;justify-content:center;'
                 'color:#9a9a9a;font-size:15px">%s</div>'
                 % (self._box_css(g), label))
+
+    def _raster_html(self, g, ctx):
+        """用本机 PowerPoint 导出的整页 PNG，按坐标裁出这一块。"""
+        item = self.raster.get(ctx.slide_no)
+        if not item:
+            return ""
+        url, w, h = item
+        if not (g["w"] > 0 and g["h"] > 0 and w > 0 and h > 0):
+            return ""
+        inner = ('<img src="%s" alt="" style="position:absolute;max-width:none;'
+                 'width:%.3f%%;height:%.3f%%;left:%.3f%%;top:%.3f%%">'
+                 % (url, w / g["w"] * 100.0, h / g["h"] * 100.0,
+                    -g["x"] / g["w"] * 100.0, -g["y"] / g["h"] * 100.0))
+        return ('<div class="s" style="%s;overflow:hidden">%s</div>'
+                % (self._box_css(g), inner))
 
     def _table(self, tbl, g, ctx, el=None):
         cols = tbl.findall(A + "tblGrid/" + A + "gridCol")
@@ -1089,13 +1151,25 @@ class Renderer:
         total = sum(widths) or g["w"] or 1.0
         k = (g["w"] / total) if g["w"] else 1.0
         widths = [w * k for w in widths]
+        # 表样式：只做最常见的「首行强调 + 隔行底纹 + 总计行」，不穷举样式表
+        sty = self._table_style(tbl)
         out = ['<table style="border-collapse:collapse;table-layout:fixed;width:%.2fpx">'
                % (g["w"] or total)]
         out.append("<colgroup>" + "".join('<col style="width:%.2fpx">' % w
                                           for w in widths) + "</colgroup>")
-        for tr in tbl.findall(A + "tr"):
+        rows = tbl.findall(A + "tr")
+        nrow = len(rows)
+        for ri, tr in enumerate(rows):
             h = emu2px(tr.get("h")) if tr.get("h") else 0
             out.append('<tr style="height:%.2fpx">' % h)
+            band = ""
+            if sty:
+                if ri == 0 and sty["first"]:
+                    band = sty["head"]
+                elif ri == nrow - 1 and nrow > 2 and sty["last"]:
+                    band = sty["last_css"]
+                elif sty["band"] and ri % 2 == 1:
+                    band = sty["band_css"]
             for tc in tr.findall(A + "tc"):
                 if tc.get("hMerge") in ("1", "true") or tc.get("vMerge") in ("1", "true"):
                     continue
@@ -1107,8 +1181,11 @@ class Renderer:
                 if vspan > 1:
                     attrs += ' rowspan="%d"' % vspan
                 tcpr = tc.find(A + "tcPr")
-                style = ["border:1px solid #d9d9d9", "padding:3px 6px",
-                         "vertical-align:middle", "overflow:hidden"]
+                style = ["vertical-align:middle", "overflow:hidden"]
+                pad = self._cell_pad(tcpr)
+                style.append(pad)
+                diag = self._diag_css(tcpr) if tcpr is not None else ""
+                edges = []
                 if tcpr is not None:
                     fill = self._fill_css(tcpr)
                     if fill:
@@ -1123,10 +1200,32 @@ class Renderer:
                             continue
                         c = self.color(node.find(A + "solidFill"), "#d9d9d9")
                         w = max(1.0, emu2px(node.get("w")) if node.get("w") else 1.0)
-                        style.append("border-%s:%.2fpx solid %s" % (key, w, c))
+                        dash = node.find(A + "prstDash")
+                        kind = "solid"
+                        if dash is not None:
+                            v = dash.get("val") or ""
+                            kind = {"dash": "dashed", "sysDash": "dashed",
+                                    "lgDash": "dashed", "dot": "dotted",
+                                    "sysDot": "dotted", "dashDot": "dashed",
+                                    "lgDashDot": "dashed", "lgDashDotDot": "dashed",
+                                    "sysDashDot": "dashed"}.get(v, "solid")
+                        if node.get("cmpd") in ("dbl", "thickThin", "thinThick",
+                                                "tri", "thinThickThin"):
+                            kind = "double"
+                            w = max(3.0, w)
+                        style.append("border-%s:%.2fpx %s %s" % (key, w, kind, c))
+                        edges.append((side, c, w))
                     anchor = tcpr.get("anchor")
                     if anchor == "b":
                         style.append("vertical-align:bottom")
+                else:
+                    for key in ("left", "right", "top", "bottom"):
+                        style.append("border-%s:1px solid #d9d9d9" % key)
+                if band:
+                    style = [x for x in style if not x.startswith("background")]
+                    style.append(band)
+                if diag:
+                    style.append(diag)
                 tx = tc.find(A + "txBody")
                 cell_html, align = ("", "left")
                 if tx is not None:
@@ -1138,6 +1237,84 @@ class Renderer:
         out.append("</table>")
         return '<div class="s" style="%s;overflow:hidden"%s>%s</div>' % (
             self._box_css(g), self._anim_attr(el, ctx), "".join(out))
+
+    def _theme_color(self, name):
+        c = self.theme.colors.get(name) or ""
+        return ("#" + c) if c and not c.startswith("#") else (c or None)
+
+    def _mix(self, c1, c2="#ffffff", k=0.5):
+        """两色线性混合，k=0 全 c1，k=1 全 c2。"""
+        def rgb(c):
+            c = c.lstrip("#")
+            if len(c) == 3:
+                c = "".join(ch * 2 for ch in c)
+            try:
+                return [int(c[i:i + 2], 16) for i in (0, 2, 4)]
+            except Exception:
+                return [255, 255, 255]
+        a, b = rgb(c1), rgb(c2)
+        return "#%02x%02x%02x" % tuple(int(round(a[i] * (1 - k) + b[i] * k))
+                                      for i in range(3))
+
+    def _table_style(self, tbl):
+        """把 tableStyleId + firstRow/bandRow/lastRow 折成几条 CSS 色带。
+
+        PowerPoint 的完整样式表有上百张，这里只认「强调色 1～6」这一族：
+        首行实色底 + 白字、隔行浅色底、总计行略深。认不出来就返回 None，
+        表格退回原来的白底细线，不会更难看。
+        """
+        pr = tbl.find(A + "tblPr")
+        if pr is None:
+            return None
+        sid = pr.find(A + "tableStyleId")
+        flag = lambda k: pr.get(k) in ("1", "true")
+        if not (flag("firstRow") or flag("bandRow") or flag("lastRow")):
+            return None
+        accent = self._theme_color("accent1") or "#4472C4"
+        # 样式 id 里能区分「用哪个强调色」的信息不在 XML 里，用的就是主题 accent；
+        # 少数灰阶样式（No Style 系列）读出来只有边框，这里靠 fill 缺失自然退化。
+        head = ("background-color:%s;color:#ffffff;font-weight:700"
+                % accent) if flag("firstRow") else ""
+        band = ("background-color:%s" % self._mix(accent, "#ffffff", 0.86)
+                if flag("bandRow") else "")
+        last = ("background-color:%s" % self._mix(accent, "#ffffff", 0.55)
+                if flag("lastRow") else "")
+        if not (head or band or last):
+            return None
+        return {"first": flag("firstRow"), "band": flag("bandRow"),
+                "last": flag("lastRow"), "head": head,
+                "band_css": band, "last_css": last, "id": sid.text if sid is not None else ""}
+
+    def _cell_pad(self, tcpr):
+        """单元格内边距：PPT 默认 0.1 英寸左右，读 marL/marR/marT/marB。"""
+        def emu(name, dflt):
+            if tcpr is not None and tcpr.get(name):
+                return emu2px(tcpr.get(name))
+            return dflt
+        t = emu("marT", 4.8)
+        r = emu("marR", 9.6)
+        b = emu("marB", 4.8)
+        l = emu("marL", 9.6)
+        return "padding:%.2fpx %.2fpx %.2fpx %.2fpx" % (t, r, b, l)
+
+    def _diag_css(self, tcpr):
+        """斜线表头：lnTlToBr / lnBlToTr 用 CSS 渐变画一条斜线。"""
+        layers = []
+        for side, direction in (("lnTlToBr", "to bottom right"),
+                                ("lnBlToTr", "to top right")):
+            node = tcpr.find(A + side)
+            if node is None or node.find(A + "noFill") is not None:
+                continue
+            c = self.color(node.find(A + "solidFill"), "#000000") or "#000000"
+            w = max(1.0, emu2px(node.get("w")) if node.get("w") else 1.0)
+            half = min(49.0, max(0.2, w / 2.0))
+            layers.append("linear-gradient(%s,transparent %.2f%%,%s %.2f%%,"
+                          "%s %.2f%%,transparent %.2f%%)"
+                          % (direction, 50 - half, c, 50 - half, c,
+                             50 + half, 50 + half))
+        if not layers:
+            return ""
+        return "background-image:%s" % ",".join(layers)
 
     # ---------------------------------------------------------- 文字
     def _levels_for(self, tx, ctx, ph):
@@ -1314,7 +1491,10 @@ class Renderer:
         if deco:
             css.append("text-decoration:" + " ".join(deco))
         c = self.color(rpr.get("color_el")) or self.color(base.get("color_el"))
-        if c:
+        gcss = self._grad_text_css(rpr.get("grad_el") or base.get("grad_el"))
+        if gcss:
+            css.append(gcss)
+        elif c:
             css.append("color:%s" % c)
         hl = self.color(rpr.get("hl_el"))
         if hl:

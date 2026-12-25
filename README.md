@@ -60,8 +60,25 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 | Home / End | 首页 / 末页 |
 | F 或 F5 | 全屏 |
 | N | 显示/隐藏备注 |
+| S | 打开/关闭设置栏 |
+| D | 开/关批注（页面上直接用笔画） |
+| Q | 开/关快速选页栏 |
+| E | 开/关简易编辑（拖动元素、双击改字） |
+| 1–7 | 批注模式下切工具：画笔/荧光笔/直线/箭头/矩形/椭圆/橡皮 |
+| Ctrl+Z / Delete | 撤掉上一笔 / 清空本页批注 |
 | 滚轮 | 上下翻页 |
-| Esc | 退出全屏 |
+| Esc | 退出全屏 / 关掉设置栏 |
+
+批注：按 `D` 之后画面底部中间出现工具条——自由笔、荧光笔（3 倍宽 + 半透明）、直线、箭头、
+矩形、椭圆、橡皮，六种颜色、粗细 1–18、撤销、清空。右键快速擦掉一笔。
+**批注只在这次放映里有效，不写进 HTML**，关掉窗口就没了。
+
+翻页按键位置：设置栏「翻页」里可以选按钮放右侧或左侧，还能开「滑动换页」
+（上/下/左/右拖一下翻页，阈值 70px）。快速选页栏按 `Q` 打开，隐藏页不会出现在里面。
+
+简易编辑（`E`）：拖动元素改位置、双击文字直接改，改动存在浏览器本地；
+编辑栏上可以「导出 edits.json」「导入」「导出为新 HTML」「还原」。
+原始 `index.html` 一个字节都不改。单文件版、超过 60 页或 HTML 超过 80MB 的只放映不给编辑。
 
 视频用浏览器原生控件播放，**翻到这一页就自动播**，翻走自动暂停；音频是圆形按钮，点一下播放、再点暂停。
 
@@ -101,18 +118,23 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 ## 支持 / 不支持（如实说明）
 
 **支持**：母版与版式背景、占位符继承的位置与字号、纯色/渐变/图片填充、边框、阴影、
-文字（字号、颜色、文字阴影与描边、粗斜体、下划线、字距、上下标、行距、段距、缩进、项目符号、自动编号）、
-图片（含裁剪）、自选图形（含自定义路径，例如五角星）、组合、表格、视频、音频、超链接、备注、
+文字（字号、颜色、文字阴影与描边、渐变字、粗斜体、下划线、字距、上下标、行距、段距、缩进、项目符号、自动编号）、
+图片（含裁剪）、自选图形（含自定义路径，例如五角星）、组合、表格（列宽行高、合并、边框含虚线与双层线、
+底纹、首行强调与隔行色带、单元格内边距、斜线表头）、视频、音频、超链接、备注、
 页面切换（淡入 / 推入 / 擦除 / 缩放等类型，时长按 PPT 里设置的走）、
 元素入场动画（淡入、飞入、擦除、缩放，按点击一步步出现，同一元素多次出现取最强的一个）。
+
+**需要 Office 才完整的两项**：图表（chart）、SmartArt、OLE 对象默认画虚线占位框；
+在设置里勾「用本机 PowerPoint 处理图表与艺术字」（或命令行加 `--office`）后，
+转换时借本机 PowerPoint 把这些对象整页导出成图片再按坐标裁进来，和 PPT 里看到的一致。
+**放映永远不需要 Office**，只有转换的那一下需要。
 
 **不支持**：
 - 强调动画、退出动画（退出只在极少数情况下淡出）、运动路径的曲线（按起点直线位移近似）、Morph 变形；
 - 自动换页（PPT 里设置了「多少秒后自动切页」的会照做，但只是按固定毫秒计时，不识别语音/录像时间轴）；
-- 图表（chart）、SmartArt、OLE 对象 —— 画一个虚线占位框，并在日志里提示；
+- 没装 Office 又没勾开关时的图表、SmartArt、OLE 对象 —— 画一个虚线占位框，并在日志里提示；
 - EMF/WMF 矢量图（浏览器不认，跳过并提示）；
-- 3D 效果、艺术字变形、文本框内多栏排版；
-- 表格样式里的隔行底纹（只保留单元格自身的填充与边框）；
+- 3D 效果、艺术字变形（弯曲/透视路径）、文本框内多栏排版（渐变字、描边、阴影已支持）；
 - 老格式 `.ppt` —— 先在 PowerPoint 里另存为 `.pptx`。
 
 ## 打包成 exe（可选）
@@ -120,19 +142,24 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 在装了 Python 的 Windows 上，右键 `打包EXE.ps1` → 用 PowerShell 运行：
 
 ```
-powershell -ExecutionPolicy Bypass -File 打包EXE.ps1
+powershell -ExecutionPolicy Bypass -File 打包EXE.ps1            # 安装程序 + 便携版
+powershell -ExecutionPolicy Bypass -File 打包EXE.ps1 -Single    # 再加单文件
 ```
 
-生成的 `dist\轻阅.exe` 是单文件，可以拷给没装 Python 的电脑，双击即用。
-（作者这边用的是 Python 3.14 + PyInstaller 6.22，体积约 13MB。）
+脚本一次做完四件事：PyInstaller 打 onedir → 复制第三方声明/README/使用说明 →
+Inno Setup 编译 `安装程序.iss` → 打成便携版 zip。没装 Inno Setup 时自动跳过安装包
+（加 `-NoInstaller` 可以直接跳过）。发版时版本号要改三处：脚本顶部、`pptreader\__init__.py`、
+`安装程序.iss` 的 `#define`。
 
 **正式发布的产物形态**：从 v2.0.0 起，每个版本都出两个——
 
-- `轻阅-vX.Y.Z-安装程序.exe`：onedir 文件夹 + Inno Setup 安装包，装一次长期用（默认推荐）；
+- `轻阅-vX.Y.Z-安装程序.exe`：onedir 文件夹 + Inno Setup 安装包，装一次长期用（默认推荐），
+  装到 `%LOCALAPPDATA%\Programs\轻阅`，不需要管理员权限，带开始菜单/桌面快捷方式和卸载项；
 - `轻阅-vX.Y.Z-便携版.zip`：同一个文件夹打成 zip，解压即用，不写注册表、免管理员权限
   （机房、教室电脑用这个）。
 
-轻量单文件版作为可选产物继续提供。两个必发产物同源同版本，配置统一放 `%APPDATA%\轻阅\`。
+轻量单文件版（`轻阅单文件.exe`，约 12MB）作为可选产物继续提供。两个必发产物同源同版本，
+配置统一放 `%APPDATA%\轻阅\`。
 
 仓库还带了 GitHub Actions（`.github/workflows/build-exe.yml`），推 `v*` tag 时会在
 Windows runner 上自动打一个 exe 挂到 Release，也可以在 Actions 页手动触发。
@@ -140,14 +167,26 @@ Windows runner 上自动打一个 exe 挂到 Release，也可以在 Actions 页�
 ## 模块地图（每次更新都要同步这一节）
 
 - `pptreader/ooxml.py`：读 zip、读关系表、读主题配色和字体方案
-- `pptreader/render.py`：把一页 slide 翻译成绝对定位的 HTML
+- `pptreader/render.py`：把一页 slide 翻译成绝对定位的 HTML（表格、媒体、图表占位/裁图都在这）
+- `pptreader/office.py`：借本机 PowerPoint（PowerShell + COM）把整页导成 PNG，带缓存与超时
 - `pptreader/fonts.py`：内嵌字体解包 + 本机字体兜底 + 生成 `@font-face`
-- `pptreader/shell.py`：外壳 HTML、翻页脚本、全屏与备注面板
-- `pptreader/core.py`：流水线（含备注、标题、启动浏览器）
+- `pptreader/shell.py`：外壳 HTML、翻页脚本、批注层、快速选页栏、设置面板、简易编辑
+- `pptreader/core.py`：流水线（含备注、标题、逐条自动播放清单、启动浏览器）
 - `pptreader/pack.py`：把输出文件夹打成一个包（zip 仅存储 / zip 压缩 / tar.gz / 7z）
 - `pptreader/gui.py`：Tkinter 界面
 
 这一节是改代码的入口目录：新增模块、模块职责变化或文件改名时，**同一次提交里必须把这里改到与代码一致**。
+
+## 这一轮（v2.0 → v3.2）做了什么
+
+| 版本 | 内容 | 在哪 |
+| --- | --- | --- |
+| 2.0.0 | 批注 + 荧光笔（七种工具、六色、撤销、清空） | `shell.py` 的 `#ink` / `#tools` |
+| 2.1.0 | 音视频「逐条」自动播放，清单存 `autoplay.json` | `render.py` 写 `data-mi`/`data-auto`、`core.scan_media` |
+| 2.5.0 | 翻页键左/右换边 + 滑动换页（70px 阈值） | `shell.py` 的 `#edge` |
+| 2.7.0 / 2.7.5 | 快速选页栏（隐藏页不出现）+ 开关 | `shell.py` 的 `#qb` |
+| 3.0.0 | 表格四个缺口 + 图表/SmartArt 转图 + 渐变字 | `render.py:_table`、`pptreader/office.py` |
+| 3.2.0 | 简易编辑（拖动/改字/导出 edits.json 与新 HTML） | `shell.py` 的 `EDIT_JS` |
 
 ## 排版保真（2026-12-19 修正）
 
@@ -318,8 +357,25 @@ Output goes next to the source file, into `deck_阅读版\` containing `index.ht
 | Home / End | first / last slide |
 | F or F5 | fullscreen |
 | N | toggle speaker notes |
+| S | open / close the settings panel |
+| D | toggle ink (annotate right on the slide) |
+| Q | toggle the quick slide picker |
+| E | toggle simple editing (drag elements, edit text) |
+| 1–7 | ink tools: pen / highlighter / line / arrow / rect / ellipse / eraser |
+| Ctrl+Z / Delete | undo the last stroke / clear this slide's ink |
 | Mouse wheel | previous / next slide |
-| Esc | leave fullscreen |
+| Esc | leave fullscreen / close the settings panel |
+
+Ink: press `D` and a toolbar appears — freehand pen, highlighter (3× width, semi-transparent),
+line, arrow, rectangle, ellipse, eraser; six colors, width 1–18, undo, clear.
+Right-click erases one stroke. **Ink lives only for the current session and is never written into
+the HTML.** Paging buttons can sit on the left or right, and swipe-to-turn (70px) is a setting too.
+The quick picker leaves hidden slides out entirely.
+
+Simple editing (`E`): drag elements to reposition, double-click text to edit; changes are stored in
+the browser, and the edit bar can export `edits.json`, import it, export a new HTML, or reset.
+The original `index.html` is never modified. Single-file builds, decks over 60 slides and HTML over
+80MB are presentation-only.
 
 Video uses the browser's native controls: **it plays as soon as you land on the slide** and pauses
 when you leave. Audio is a round button — click to play, click again to pause.
@@ -364,22 +420,30 @@ A single font over 26 MB, or more than 160 MB in total, is skipped with a warnin
 ## Supported / not supported (honest list)
 
 **Supported:** master and layout backgrounds; inherited placeholder position and font size; solid,
-gradient and picture fills; outlines; shadows; text (size, color, text shadow and outline, bold,
-italic, underline, letter spacing, super/subscript, line spacing, paragraph spacing, indents, bullets,
-auto-numbering); pictures including cropping; freeform shapes including custom paths (e.g. a star);
-groups; tables; video; audio; hyperlinks; speaker notes; slide transitions (fade, push, wipe, zoom …
-with the durations set in the deck); element entrance animations (fade, fly-in, wipe, zoom — stepped
-by click, the strongest effect wins when an element appears more than once).
+gradient and picture fills; outlines; shadows; text (size, color, text shadow and outline, gradient
+text, bold, italic, underline, letter spacing, super/subscript, line spacing, paragraph spacing,
+indents, bullets, auto-numbering); pictures including cropping; freeform shapes including custom
+paths (e.g. a star); groups; tables (column widths, row heights, merges, borders including dashed
+and double lines, fills, header emphasis with banded rows, cell margins, diagonal header lines);
+video; audio; hyperlinks; speaker notes; slide transitions (fade, push, wipe, zoom … with the
+durations set in the deck); element entrance animations (fade, fly-in, wipe, zoom — stepped by
+click, the strongest effect wins when an element appears more than once).
+
+**The two things that need Office:** charts, SmartArt and OLE objects are dashed placeholders by
+default; tick "render charts/WordArt with local PowerPoint" (or pass `--office`) and the converter
+uses the local PowerPoint to export those slides as images and crops them into place — pixel-identical
+to what PowerPoint shows. **Presenting never needs Office**; only that one conversion pass does.
 
 **Not supported:**
 - Emphasis and exit animations (exit only fades out in a few cases), curved motion paths
   (approximated by a straight move), Morph transitions;
 - Auto-advance: "advance after N seconds" is honored as a fixed timer, but voice/recording timelines
   are not read;
-- Charts, SmartArt, OLE objects — a dashed placeholder box is drawn and a warning is logged;
+- Charts / SmartArt / OLE without Office or with the switch off — a dashed placeholder box is drawn
+  and a warning is logged;
 - EMF/WMF vector images (browsers can't render them; skipped with a warning);
-- 3D effects, WordArt distortion, multi-column text frames;
-- Banded-row table styles (only per-cell fill and borders are kept);
+- 3D effects, WordArt warping (bend/perspective paths), multi-column text frames
+  (gradient text, outline and shadow are supported);
 - The legacy `.ppt` format — save as `.pptx` in PowerPoint first.
 
 ## Build a standalone exe (optional)
@@ -408,15 +472,30 @@ on a Windows runner when a `v*` tag is pushed, or manually from the Actions tab.
 ## Module map (keep this section in sync with every release)
 
 - `pptreader/ooxml.py` — zip and relationship parsing, theme colors and font scheme
-- `pptreader/render.py` — translates one slide into absolutely positioned HTML
+- `pptreader/render.py` — translates one slide into absolutely positioned HTML (tables, media,
+  chart placeholders/crops all live here)
+- `pptreader/office.py` — drives the local PowerPoint (PowerShell + COM) to export whole slides as
+  PNG, with caching and a timeout
 - `pptreader/fonts.py` — embedded-font unpacking, local-font fallback, `@font-face` generation
-- `pptreader/shell.py` — outer HTML, paging script, fullscreen and notes panel
-- `pptreader/core.py` — the pipeline (notes, title, launching the browser)
+- `pptreader/shell.py` — outer HTML, paging script, ink layer, quick picker, settings panel,
+  simple editing
+- `pptreader/core.py` — the pipeline (notes, title, per-item autoplay list, launching the browser)
 - `pptreader/pack.py` — packages the output folder (store-only zip, deflate zip, tar.gz, 7z)
 - `pptreader/gui.py` — Tkinter UI
 
 This section is the entry map for changing code: whenever a module is added, its responsibility
 shifts, or a file is renamed, **this list must be updated in the same commit**.
+
+## What this round (v2.0 → v3.2) added
+
+| Version | Feature | Where |
+| --- | --- | --- |
+| 2.0.0 | Ink + highlighter (7 tools, 6 colors, undo, clear) | `#ink` / `#tools` in `shell.py` |
+| 2.1.0 | Per-item autoplay for audio/video, list kept in `autoplay.json` | `data-mi`/`data-auto` in `render.py`, `core.scan_media` |
+| 2.5.0 | Paging keys on either side + swipe to turn (70px) | `#edge` in `shell.py` |
+| 2.7.0 / 2.7.5 | Quick slide picker (hidden slides excluded) + its toggle | `#qb` in `shell.py` |
+| 3.0.0 | Four table gaps closed + charts/SmartArt as images + gradient text | `render.py:_table`, `pptreader/office.py` |
+| 3.2.0 | Simple editing (drag / retype / export edits.json and a new HTML) | `EDIT_JS` in `shell.py` |
 
 ## Layout fidelity (fixes from 2026-12-19)
 
@@ -523,15 +602,16 @@ file find the project.
 
 The construction plan for upcoming versions is in [ROADMAP.md](ROADMAP.md); scope follows it strictly.
 
-| Version | Content |
-|---|---|
-| `v2.0.0` | Ink annotation + highlighter (12 colors, 3 widths); **distribution switches to installer + portable build** |
-| `v2.5.0` | Paging buttons dockable left/right, swipe to change slides (toggle in settings) |
-| `v2.7.0` | Quick slide picker, hidden slides excluded, thumbnail preview |
-| `v2.7.5` | Toggle for the slide picker |
-| `v3.0.0` | Self-drawn tables + charts/WordArt exported as images (optional, needs local PowerPoint) |
-| `v3.2.0` | In-exe viewing with simple editing (drag, edit text, side-car `edits.json`) |
-| `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); ffmpeg bundled into the installer and the portable build; confirm "wait for media to finish" before converting, background audio continues across slides |
+| Version | Content | Status |
+|---|---|---|
+| `v2.0.0` | Ink annotation + highlighter (7 tools, 6 colors, width 1–18); **distribution switches to installer + portable build** | done |
+| `v2.1.0` | Per-item autoplay for audio/video (pick item by item, list saved as `autoplay.json`) | done |
+| `v2.5.0` | Paging buttons dockable left/right, swipe to change slides (toggle in settings) | done |
+| `v2.7.0` | Quick slide picker, hidden slides excluded, thumbnail preview | done |
+| `v2.7.5` | Toggle for the slide picker | done |
+| `v3.0.0` | Table gaps closed, charts/SmartArt/WordArt exported as images (optional, needs local PowerPoint), gradient text | done |
+| `v3.2.0` | In-exe viewing with simple editing (drag, edit text, export `edits.json` or a new HTML) | done |
+| `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); ffmpeg bundled into the installer and the portable build; confirm "wait for media to finish" before converting, background audio continues across slides | planned |
 
 Every release must pass the "don't break it" rules in ROADMAP: new features get switches, failures
 degrade instead of raising, old HTML still opens, the verified audio/video paths stay untouched, a

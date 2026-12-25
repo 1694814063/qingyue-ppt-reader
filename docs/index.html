@@ -243,8 +243,8 @@
       <div class="card">
         <div class="ico">▤</div>
         <h4><span class="zh">版式逐页对上</span><span class="en">Layout matches page by page</span></h4>
-        <p><span class="zh">母版与版式背景、占位符继承、渐变与图片填充、边框阴影、组合与表格，按 PowerPoint 导出的 PNG 逐页比对过。</span>
-           <span class="en">Master and layout backgrounds, inherited placeholders, gradient and picture fills, outlines, shadows, groups and tables — verified page by page against PowerPoint's own PNG export.</span></p>
+        <p><span class="zh">母版与版式背景、占位符继承、渐变与图片填充、边框阴影、组合，按 PowerPoint 导出的 PNG 逐页比对过。表格连首行强调、隔行底纹、斜线表头都还原；可选借本机 PowerPoint 把图表、SmartArt、艺术字导成图片放进来。</span>
+           <span class="en">Master and layout backgrounds, inherited placeholders, gradient and picture fills, outlines, shadows, groups — verified page by page against PowerPoint's own PNG export. Tables keep header emphasis, banded rows and diagonal headers; charts, SmartArt and WordArt can be rendered through the local PowerPoint.</span></p>
       </div>
       <div class="card">
         <div class="ico">A</div>
@@ -271,10 +271,28 @@
            <span class="en">"Random" rotates fade / push / wipe / zoom / split / cover per slide; fade, fly-in, wipe and zoom entrances appear step by step on click.</span></p>
       </div>
       <div class="card">
+        <div class="ico">✎</div>
+        <h4><span class="zh">直接在页面上批注</span><span class="en">Annotate right on the slide</span></h4>
+        <p><span class="zh">按 D 调出笔、荧光笔、直线、箭头、矩形、椭圆、橡皮，六色、粗细可调，Ctrl+Z 撤销。只在这次放映里有效，不写进文件。</span>
+           <span class="en">Press D for pen, highlighter, line, arrow, rectangle, ellipse and eraser — six colors, adjustable width, Ctrl+Z to undo. Session-only, never baked into the file.</span></p>
+      </div>
+      <div class="card">
+        <div class="ico">⌗</div>
+        <h4><span class="zh">翻页和选页顺手</span><span class="en">Paging that fits your hand</span></h4>
+        <p><span class="zh">翻页键可以放左边或右边，也能开滑动换页；快速选页栏给每页一张缩略图，点一下就跳过去，隐藏页不会混在里面。</span>
+           <span class="en">Paging buttons dock left or right, swipe to turn; the quick picker shows a thumbnail per slide — click to jump, hidden slides left out.</span></p>
+      </div>
+      <div class="card">
+        <div class="ico">⇱</div>
+        <h4><span class="zh">放映时微调版式</span><span class="en">Nudge the layout while presenting</span></h4>
+        <p><span class="zh">按 E 进编辑：拖动元素改位置、双击文字直接改字，改完可以导出成一份新的 HTML。原始文件不动。</span>
+           <span class="en">Press E to drag elements and retype text, then export the result as a new HTML. The original file is never touched.</span></p>
+      </div>
+      <div class="card">
         <div class="ico">⚡</div>
         <h4><span class="zh">离线、免安装</span><span class="en">Offline, nothing to install</span></h4>
-        <p><span class="zh">转换和放映都不需要网络，也不需要 Office。拷走整个文件夹，或者用单文件模式塞进一个 HTML。</span>
-           <span class="en">No network for converting or presenting, no Office needed. Copy the folder, or use single-file mode to get one HTML.</span></p>
+        <p><span class="zh">放映不需要网络，也不需要 Office。拷走整个文件夹，或者用单文件模式塞进一个 HTML。</span>
+           <span class="en">Presenting needs neither network nor Office. Copy the folder, or use single-file mode to get one HTML.</span></p>
       </div>
     </div>
   </div>
@@ -429,8 +447,8 @@
 
     <details>
       <summary><span class="zh">哪些 PPT 效果放不出来？</span><span class="en">What doesn't survive?</span></summary>
-      <p><span class="zh">强调动画与退出动画、曲线运动路径、Morph 变形、图表与 SmartArt（会画一个虚线占位框并提示）、EMF/WMF 矢量图、3D 与艺术字变形、文本框多栏排版。这些都在仓库 README 里如实列着，不做"支持一切"的承诺。</span>
-         <span class="en">Emphasis and exit animations, curved motion paths, Morph, charts and SmartArt (a dashed placeholder is drawn with a warning), EMF/WMF vectors, 3D and WordArt distortion, multi-column text frames. All listed honestly in the README — no "supports everything" claims.</span></p>
+      <p><span class="zh">强调动画与退出动画、曲线运动路径、Morph 变形、EMF/WMF 矢量图、3D 与艺术字弯曲变形、文本框多栏排版。图表和 SmartArt 默认画虚线占位框；勾上"用本机 PowerPoint 处理图表与艺术字"就会调你的 PowerPoint 导成图片放进来（只在转换那一下需要 Office，放映永远不需要）。这些都在仓库 README 里如实列着，不做"支持一切"的承诺。</span>
+         <span class="en">Emphasis and exit animations, curved motion paths, Morph, EMF/WMF vectors, 3D and WordArt warping, multi-column text frames. Charts and SmartArt are dashed placeholders by default; enable "render charts and WordArt with local PowerPoint" and they are exported as images through your own PowerPoint (Office is needed only for that conversion pass, never for presenting). All listed honestly in the README — no "supports everything" claims.</span></p>
     </details>
 
     <details>

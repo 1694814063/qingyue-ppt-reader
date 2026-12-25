@@ -1,9 +1,26 @@
-# 轻阅 · PPT 阅读器 —— 打包成单文件 EXE
-# 用法：右键此文件 -> 使用 PowerShell 运行
-#       或：powershell -ExecutionPolicy Bypass -File 打包EXE.ps1
+﻿# 轻阅 · PPT 阅读器 —— 一次打出全部发布形态
+# 用法（右键此文件 -> 使用 PowerShell 运行）：
+#   .\打包EXE.ps1                出「安装程序 + 便携版」
+#   .\打包EXE.ps1 -Single        再加上单文件 exe
+#   .\打包EXE.ps1 -NoInstaller   只出便携版（没装 Inno Setup 时用）
+#
+# 产物都在 dist\ 下：
+#   轻阅-v3.2.0-安装程序.exe   装到 %LOCALAPPDATA%\Programs\轻阅，免管理员
+#   轻阅-v3.2.0-便携版.zip     解压即用，不写注册表
+#   轻阅单文件.exe             可选，塞 U 盘按一下就能跑
+#
+# 发版时版本号要改三处：这里、pptreader\__init__.py、安装程序.iss 里的 #define
+
+param(
+    [switch]$Single,
+    [switch]$NoInstaller
+)
 
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+
+$Version = '3.2.0'
+$Name = '轻阅'
 
 function Find-Python {
     foreach ($c in @('python', 'py')) {
@@ -15,30 +32,75 @@ function Find-Python {
     throw '没有找到 Python，请先安装 Python 3.9 以上版本。'
 }
 
+function Find-ISCC {
+    $cands = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
+        (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+        (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
+    )
+    foreach ($c in $cands) { if ($c -and (Test-Path $c)) { return $c } }
+    return $null
+}
+
 $py = Find-Python
 Write-Host "使用 Python：$py"
 
-# 没装 PyInstaller 才装
 & $py -c "import PyInstaller" 2>$null
 if ($LASTEXITCODE -ne 0) {
     Write-Host '正在安装 PyInstaller…'
     & $py -m pip install pyinstaller
 }
 
-Write-Host '开始打包（第一次会慢一点）…'
-& $py -m PyInstaller --noconfirm --clean --onefile --windowed `
-    --name '轻阅' `
-    --distpath 'dist' --workpath 'build' --specpath 'build' `
-    'pptreader.py'
+# 1) onedir —— 安装包与便携版共用这一份
+Write-Host ''
+Write-Host '[1/4] 打包 onedir 文件夹…'
+& $py -m PyInstaller --noconfirm --clean --windowed --name $Name `
+    --distpath dist --workpath build --specpath build `
+    --hidden-import pptreader --collect-submodules pptreader `
+    pptreader.py
+if ($LASTEXITCODE -ne 0) { throw 'onedir 打包失败。' }
 
-if ($LASTEXITCODE -ne 0) { throw '打包失败，请看上面的报错信息。' }
-
-$exe = Join-Path $PSScriptRoot 'dist\轻阅.exe'
-if (Test-Path $exe) {
-    $mb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
-    Write-Host ''
-    Write-Host "完成：$exe（$mb MB）" -ForegroundColor Green
-    Write-Host '这个 exe 是单文件，可以直接拷到别的电脑上用，不需要装 Python。'
-} else {
-    throw '没有找到生成的 exe。'
+$appDir = Join-Path $PSScriptRoot "dist\$Name"
+foreach ($f in @('THIRD-PARTY-NOTICES.txt', 'README.md', '使用说明.txt')) {
+    if (Test-Path $f) { Copy-Item $f $appDir -Force }
 }
+
+# 2) 安装程序
+$setup = Join-Path $PSScriptRoot "dist\$Name-v$Version-安装程序.exe"
+if ($NoInstaller) {
+    Write-Host '[2/4] 跳过安装程序（-NoInstaller）'
+} else {
+    $iscc = Find-ISCC
+    if (-not $iscc) {
+        Write-Host '[2/4] 没找到 Inno Setup 6，跳过安装程序（只出便携版）' -ForegroundColor Yellow
+        Write-Host '      装一下 Inno Setup 6 就能出安装包：https://jrsoftware.org/isdl.php'
+    } else {
+        Write-Host '[2/4] 编译安装程序…'
+        & $iscc '安装程序.iss'
+        if ($LASTEXITCODE -ne 0) { throw '安装程序编译失败。' }
+    }
+}
+
+# 3) 便携版 zip
+Write-Host '[3/4] 打便携版 zip…'
+$zip = Join-Path $PSScriptRoot "dist\$Name-v$Version-便携版.zip"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path $appDir -DestinationPath $zip -CompressionLevel Optimal
+
+# 4) 可选单文件
+if ($Single) {
+    Write-Host '[4/4] 打包单文件 exe…'
+    & $py -m PyInstaller --noconfirm --clean --onefile --windowed --name "${Name}单文件" `
+        --distpath dist --workpath build\onefile --specpath build\onefile `
+        --hidden-import pptreader --collect-submodules pptreader `
+        pptreader.py
+    if ($LASTEXITCODE -ne 0) { throw '单文件打包失败。' }
+} else {
+    Write-Host '[4/4] 跳过单文件（需要就加 -Single）'
+}
+
+Write-Host ''
+Write-Host '完成，产物在 dist\' -ForegroundColor Green
+Get-ChildItem (Join-Path $PSScriptRoot 'dist') |
+    Where-Object { -not $_.PSIsContainer } |
+    ForEach-Object { '  {0}  {1:N1} MB' -f $_.Name, ($_.Length / 1MB) }
