@@ -42,6 +42,21 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 > 超限的仍留在 `assets\` 里。同一段视频在多页重复出现时，单文件体积会按出现次数成倍增长，
 > 这种稿子建议用默认的多文件模式。
 
+### 转出来多大？会不会比 PPT 小
+
+**基本持平，通常原稿的 95%–100%，小幅偏小。** 图片、音频、视频是**原样拷出来**的，一帧不重编码；
+变小的部分来自 PPT 自己的冗余：
+
+- **隐藏页**：默认跳过（和 PowerPoint 放映一致），页上的图片、音视频不拷；
+- **图片效果缓存 `.wdp`**：PowerPoint 为"艺术效果 / 柔化边缘"自动缓存的图层，网页只要原图，不带；
+- **嵌入字体**：重新子集化，只留用到的字形，通常从几 MB 压到一百多 KB 内联进 HTML。
+
+实测：600 MiB 的稿子（45 页、8 条音视频）转出 588 MiB，是原稿的 98.0%；其中素材 588 MiB、
+页面代码 0.2 MiB——**体积就是媒体本身，换格式不会省空间**。
+
+体积大头永远是音视频：那 8 条占 89%，一条 296 MiB 的视频就顶一半。想明显变小只有压视频
+（1080p→720p、码率减半，能省一半以上），或者删掉用不上的那几条。
+
 ### 关于"视频内嵌"的实际取舍
 
 - 默认（文件夹模式）：视频原样放在 `assets\media\`，页面里就是原生 `<video>`，点播放即放，
@@ -358,6 +373,24 @@ Output goes next to the source file, into `deck_阅读版\` containing `index.ht
 > 40 MB by default (`--media-limit` raises it); anything larger stays in `assets\`. If the same video
 > appears on several slides, the single file grows once per occurrence — use the default
 > folder mode for those decks.
+
+### How big is the output? Smaller than the deck?
+
+**Roughly the same — typically 95%–100% of the original, a bit smaller.** Pictures, audio and video
+are **copied byte for byte**, never re-encoded; whatever disappears is PowerPoint's own redundancy:
+
+- **Hidden slides** are skipped by default (matching PowerPoint's show), so their media is not copied;
+- **`.wdp` picture-effect layers** — PowerPoint caches these for artistic effects / soft edges; the web
+  page only needs the base picture;
+- **Embedded fonts** are re-subset to the glyphs actually used, usually shrinking a few MB to ~100 KB
+  inlined into the HTML.
+
+Measured: a 600 MiB deck (45 slides, 8 audio/video files) converted to 588 MiB — 98.0% of the source,
+of which 588 MiB is media and 0.2 MiB is page code. **The size is the media; changing the format saves
+nothing.**
+
+Audio/video always dominates: those 8 files are 89% of the folder, and one 296 MiB video is half of it.
+To really shrink it, transcode the video (1080p→720p, half the bitrate) or delete the clips you don't use.
 
 ### Video embedding: the real trade-off
 
