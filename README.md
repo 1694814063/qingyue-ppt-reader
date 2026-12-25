@@ -206,6 +206,7 @@ Windows runner 上打三件套并自动发一个同名 Release，版本号从 ta
 | 3.2.0 | 简易编辑（拖动/改字/导出 edits.json 与新 HTML） | `shell.py` 的 `EDIT_JS` |
 | 3.3.0 | 双击图片/视频放大查看（滚轮缩放、拖动平移、视频原地搬运） | `shell.py` 的 `#zoom` |
 | 3.4.0 | 自动播放默认跟 PPT 一致；转换前弹窗逐条确认，可试看 | `core.scan_media`/`ppt_autoplay_flags`、`gui.media_dialog` |
+| 3.4.1 | 箭头这类连接线跟着一起做入场动画（以前一进页就摆在那） | `render.py` 的 `_conn` |
 
 ## 排版保真（2026-12-19 修正）
 
@@ -305,6 +306,7 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 | `v3.2.0` | EXE 内查看与简易编辑（拖动、改文字，旁挂 `edits.json`） |
 | `v3.3.0` | 双击图片/视频放大查看（滚轮缩放、拖动平移、`Esc` 关闭，可在设置里关） |
 | `v3.4.0` | 音视频自动播放默认按 PPT 设置；转换前弹窗逐条确认并可试看 |
+| `v3.4.1` | 修：箭头（连接线）不参与入场动画，一进页就出现 |
 | `v4.0.0` | PPT 转视频，三种引擎自选（PowerPoint 导出 / HTML 录帧 / 静态快速）；ffmpeg 打进安装包与便携版；转换前确认是否播完再跳，背景音频跨页连续 |
 
 每个版本发布前都要过一遍 ROADMAP 里的「防崩总则」：新功能带开关、失败只降级不抛异常、
@@ -541,6 +543,7 @@ shifts, or a file is renamed, **this list must be updated in the same commit**.
 | 3.2.0 | Simple editing (drag / retype / export edits.json and a new HTML) | `EDIT_JS` in `shell.py` |
 | 3.3.0 | Double-click a picture/video to zoom (wheel zoom, drag to pan, video moved in place) | `#zoom` in `shell.py` |
 | 3.4.0 | Autoplay defaults to the deck's own settings; confirmation dialog with preview before converting | `core.scan_media` / `ppt_autoplay_flags`, `gui.media_dialog` |
+| 3.4.1 | Arrow connectors now take part in entrance animations (they used to be visible from the start) | `_conn` in `render.py` |
 
 ## Layout fidelity (fixes from 2026-12-19)
 
@@ -658,6 +661,7 @@ The construction plan for upcoming versions is in [ROADMAP.md](ROADMAP.md); scop
 | `v3.2.0` | In-exe viewing with simple editing (drag, edit text, export `edits.json` or a new HTML) | done |
 | `v3.3.0` | Double-click a picture/video to zoom (wheel zoom, drag to pan, `Esc` to close, switchable in settings) | done |
 | `v3.4.0` | Autoplay follows the deck; confirmation dialog with a preview button before the HTML is built | done |
+| `v3.4.1` | Fix: arrow connectors were not animated and showed up as soon as the slide opened | done |
 | `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); ffmpeg bundled into the installer and the portable build; confirm "wait for media to finish" before converting, background audio continues across slides | planned |
 
 Every release must pass the "don't break it" rules in ROADMAP: new features get switches, failures

@@ -929,36 +929,40 @@ class Renderer:
                     c = self.color(ref, c) or c
             else:
                 c = self.color(ln_el.find(A + "solidFill"), c) or c
-        if g["h"] < 2:
-            return ('<div class="s" style="%s;height:%.2fpx;background:%s"></div>'
-                    % (self._box_css(g), w, c))
-        if g["w"] < 2:
-            return ('<div class="s" style="%s;width:%.2fpx;background:%s"></div>'
-                    % (self._box_css(g), w, c))
-        # 箭头端点
+        # 箭头端点（每条线一个独立的 marker，避免多条箭头的 id 打架、颜色串掉）
+        cnv = el.find(P + "nvCxnSpPr/" + P + "cNvPr")
+        mid = "ah" + ((cnv.get("id") if cnv is not None else "") or "")
         arrow = ""
         if ln_el is not None:
             tail = ln_el.find(A + "tailEnd")
             head = ln_el.find(A + "headEnd")
             if tail is not None and tail.get("type") not in (None, "none"):
-                arrow = ' marker-end="url(#ah)"'
+                arrow = ' marker-end="url(#%s)"' % mid
             if head is not None and head.get("type") not in (None, "none"):
-                arrow += ' marker-start="url(#ah)"'
+                arrow += ' marker-start="url(#%s)"' % mid
+        anim = self._anim_attr(el, ctx)
+        # 没有箭头的细横线/细竖线用一条色块画，省一个 SVG
+        if not arrow:
+            if g["h"] < 2:
+                return ('<div class="s" style="%s;height:%.2fpx;background:%s"%s></div>'
+                        % (self._box_css(g), w, c, anim))
+            if g["w"] < 2:
+                return ('<div class="s" style="%s;width:%.2fpx;background:%s"%s></div>'
+                        % (self._box_css(g), w, c, anim))
         marker = ""
         if arrow:
-            marker = ('<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" '
+            marker = ('<defs><marker id="%s" viewBox="0 0 10 10" refX="9" refY="5" '
                       'markerWidth="6" markerHeight="6" orient="auto-start-reverse">'
-                      '<path d="M0,0 L10,5 L0,10 z" fill="%s"/></marker></defs>' % c)
+                      '<path d="M0,0 L10,5 L0,10 z" fill="%s"/></marker></defs>'
+                      % (mid, c))
+        css = self._box_css(g)
         if arrow:
-            x2, y2 = g["w"], g["h"]
-            return ('<div class="s" style="%s"><svg width="100%%" height="100%%" '
-                    'style="overflow:visible">%s<line x1="0" y1="0" x2="%.2f" y2="%.2f" '
-                    'stroke="%s" stroke-width="%.2f"%s/></svg></div>'
-                    % (self._box_css(g), marker, x2, y2, c, w, arrow))
-        return ('<div class="s" style="%s"><svg width="100%%" height="100%%" '
-                'style="overflow:visible"><line x1="0" y1="0" x2="%.2f" y2="%.2f" '
-                'stroke="%s" stroke-width="%.2f"/></svg></div>'
-                % (self._box_css(g), g["w"], g["h"], c, w))
+            # 近水平的箭头线高度可能不到 1px：给容器留 1px，箭头靠 overflow 露出来
+            css += ";min-width:1px;min-height:1px"
+        return ('<div class="s" style="%s"%s><svg width="100%%" height="100%%" '
+                'style="overflow:visible">%s<line x1="0" y1="0" x2="%.2f" y2="%.2f" '
+                'stroke="%s" stroke-width="%.2f"%s/></svg></div>'
+                % (css, anim, marker, g["w"], g["h"], c, w, arrow))
 
     # ---------------------------------------------------------- 图片
     def _pic(self, el, ctx):

@@ -1,11 +1,11 @@
 ; 轻阅 · PPT 阅读器 —— Inno Setup 安装程序脚本
 ; 用 ISCC 编译：ISCC.exe 安装程序.iss
-; 产物：dist\轻阅-v3.4.0-安装程序.exe
+; 产物：dist\轻阅-v3.4.1-安装程序.exe
 ; 装到 %LOCALAPPDATA%\Programs\轻阅，不需要管理员权限。
 
 #define MyAppName "轻阅"
 #define MyAppFull "轻阅 · PPT 阅读器"
-#define MyAppVersion "3.4.0"
+#define MyAppVersion "3.4.1"
 #define MyAppExe "轻阅.exe"
 #define MySourceDir "dist\轻阅"
 
