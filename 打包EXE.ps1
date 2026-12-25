@@ -5,8 +5,8 @@
 #   .\打包EXE.ps1 -NoInstaller   只出便携版（没装 Inno Setup 时用）
 #
 # 产物都在 dist\ 下：
-#   qingyue-v3.2.0-setup.exe    装到 %LOCALAPPDATA%\Programs\轻阅，免管理员
-#   qingyue-v3.2.0-portable.zip 解压即用，不写注册表
+#   qingyue-v3.3.0-setup.exe    装到 %LOCALAPPDATA%\Programs\轻阅，免管理员
+#   qingyue-v3.3.0-portable.zip 解压即用，不写注册表
 #   qingyue-single.exe          可选，塞 U 盘按一下就能跑
 #
 # 发版时版本号要改三处：这里、pptreader\__init__.py、安装程序.iss 里的 #define
@@ -19,16 +19,17 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
-$Version = '3.2.0'
+$Version = '3.3.0'
 $Name = '轻阅'
 
 function Find-Python {
-    foreach ($c in @('python', 'py')) {
-        $p = Get-Command $c -ErrorAction SilentlyContinue
-        if ($p) { return $p.Source }
-    }
+    # 先用手上已知的安装路径：商店版 python 别名（WindowsApps）没有 Source，会让后面 $py 为空
     $guess = Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'
     if (Test-Path $guess) { return $guess }
+    foreach ($c in @('python3', 'python', 'py')) {
+        $p = Get-Command $c -ErrorAction SilentlyContinue
+        if ($p -and $p.Source -and (Test-Path $p.Source)) { return $p.Source }
+    }
     throw '没有找到 Python，请先安装 Python 3.9 以上版本。'
 }
 

@@ -66,8 +66,8 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 | E | 开/关简易编辑（拖动元素、双击改字） |
 | 1–7 | 批注模式下切工具：画笔/荧光笔/直线/箭头/矩形/椭圆/橡皮 |
 | Ctrl+Z / Delete | 撤掉上一笔 / 清空本页批注 |
-| 滚轮 | 上下翻页 |
-| Esc | 退出全屏 / 关掉设置栏 |
+| 滚轮 | 上下翻页（放大查看时是缩放图片/视频） |
+| Esc | 退出全屏 / 关掉设置栏 / 关掉放大查看 |
 
 批注：按 `D` 之后画面底部中间出现工具条——自由笔、荧光笔（3 倍宽 + 半透明）、直线、箭头、
 矩形、椭圆、橡皮，六种颜色、粗细 1–18、撤销、清空。右键快速擦掉一笔。
@@ -81,6 +81,12 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 原始 `index.html` 一个字节都不改。单文件版、超过 60 页或 HTML 超过 80MB 的只放映不给编辑。
 
 视频用浏览器原生控件播放，**翻到这一页就自动播**，翻走自动暂停；音频是圆形按钮，点一下播放、再点暂停。
+
+**双击图片或视频放大查看（v3.3）**：双击页面上任意一张图或一个视频，弹出全屏深色浮层——
+滚轮缩放（0.6×–8×）、按住拖动平移、双击空白复位、`Esc` 或右上角「×」关闭。
+视频是**把播放器搬进浮层**继续播（不重新开始、进度不丢），关闭后原样放回页面。
+被容器裁掉一部分的图片，放大看到的是整张原图。小图标（宽 <140px 或高 <80px）不响应，
+免得误触；设置栏「其它」里有开关可以整个关掉；编辑模式（`E`）下双击仍是改文字。
 
 视频自动播放：默认开（界面上有勾选项，命令行用 `--no-autoplay` 关）。
 音频（PPT 里的 mp3/wav 等声音）默认是手动点按钮播；要让音频也进页自动播，
@@ -172,14 +178,14 @@ Windows runner 上打三件套并自动发一个同名 Release，版本号从 ta
 - `pptreader/render.py`：把一页 slide 翻译成绝对定位的 HTML（表格、媒体、图表占位/裁图都在这）
 - `pptreader/office.py`：借本机 PowerPoint（PowerShell + COM）把整页导成 PNG，带缓存与超时
 - `pptreader/fonts.py`：内嵌字体解包 + 本机字体兜底 + 生成 `@font-face`
-- `pptreader/shell.py`：外壳 HTML、翻页脚本、批注层、快速选页栏、设置面板、简易编辑
+- `pptreader/shell.py`：外壳 HTML、翻页脚本、批注层、快速选页栏、设置面板、简易编辑、放大查看（`#zoom`）
 - `pptreader/core.py`：流水线（含备注、标题、逐条自动播放清单、启动浏览器）
 - `pptreader/pack.py`：把输出文件夹打成一个包（zip 仅存储 / zip 压缩 / tar.gz / 7z）
 - `pptreader/gui.py`：Tkinter 界面
 
 这一节是改代码的入口目录：新增模块、模块职责变化或文件改名时，**同一次提交里必须把这里改到与代码一致**。
 
-## 这一轮（v2.0 → v3.2）做了什么
+## 这一轮（v2.0 → v3.3）做了什么
 
 | 版本 | 内容 | 在哪 |
 | --- | --- | --- |
@@ -189,6 +195,7 @@ Windows runner 上打三件套并自动发一个同名 Release，版本号从 ta
 | 2.7.0 / 2.7.5 | 快速选页栏（隐藏页不出现）+ 开关 | `shell.py` 的 `#qb` |
 | 3.0.0 | 表格四个缺口 + 图表/SmartArt 转图 + 渐变字 | `render.py:_table`、`pptreader/office.py` |
 | 3.2.0 | 简易编辑（拖动/改字/导出 edits.json 与新 HTML） | `shell.py` 的 `EDIT_JS` |
+| 3.3.0 | 双击图片/视频放大查看（滚轮缩放、拖动平移、视频原地搬运） | `shell.py` 的 `#zoom` |
 
 ## 排版保真（2026-12-19 修正）
 
@@ -286,6 +293,7 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 | `v2.7.5` | 选页栏开关 |
 | `v3.0.0` | 表格自绘 + 图表/艺术字转图（可选，需本机 PowerPoint） |
 | `v3.2.0` | EXE 内查看与简易编辑（拖动、改文字，旁挂 `edits.json`） |
+| `v3.3.0` | 双击图片/视频放大查看（滚轮缩放、拖动平移、`Esc` 关闭，可在设置里关） |
 | `v4.0.0` | PPT 转视频，三种引擎自选（PowerPoint 导出 / HTML 录帧 / 静态快速）；ffmpeg 打进安装包与便携版；转换前确认是否播完再跳，背景音频跨页连续 |
 
 每个版本发布前都要过一遍 ROADMAP 里的「防崩总则」：新功能带开关、失败只降级不抛异常、
@@ -297,11 +305,11 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 
 # 轻阅 · PPT Reader (English)
 
-> **⛔ No downloadable executable right now.** The exes for v1.0.0–v1.0.2 have been withdrawn:
-> those builds still had a "don't write the generator line" checkbox in the GUI, which conflicts
-> with the attribution requirement of AGPL-3.0. The source is fixed (commit `797d0e5` onward always
-> writes the generator line), and downloads will return with the next release.
-> Until then, run from source (see *Usage*) or build the exe yourself (see *Build a standalone exe*).
+> **✅ Downloads are available again since v2.0.0.** Every release tag ships an installer, a portable
+> zip and a single-file exe; see [Releases](https://github.com/1694814063/qingyue-ppt-reader/releases).
+> The v1.0.0–v1.0.2 builds stay withdrawn: they still had a "don't write the generator line"
+> checkbox in the GUI, which conflicts with the attribution requirement of AGPL-3.0. The source is
+> fixed (commit `797d0e5` onward always writes the generator line).
 
 Site: <https://1694814063.github.io/qingyue-ppt-reader/> (`docs/index.html`, served by GitHub Pages).
 
@@ -365,8 +373,8 @@ Output goes next to the source file, into `deck_阅读版\` containing `index.ht
 | E | toggle simple editing (drag elements, edit text) |
 | 1–7 | ink tools: pen / highlighter / line / arrow / rect / ellipse / eraser |
 | Ctrl+Z / Delete | undo the last stroke / clear this slide's ink |
-| Mouse wheel | previous / next slide |
-| Esc | leave fullscreen / close the settings panel |
+| Mouse wheel | previous / next slide (zooms the picture in zoom view) |
+| Esc | leave fullscreen / close the settings panel / close zoom view |
 
 Ink: press `D` and a toolbar appears — freehand pen, highlighter (3× width, semi-transparent),
 line, arrow, rectangle, ellipse, eraser; six colors, width 1–18, undo, clear.
@@ -381,6 +389,13 @@ The original `index.html` is never modified. Single-file builds, decks over 60 s
 
 Video uses the browser's native controls: **it plays as soon as you land on the slide** and pauses
 when you leave. Audio is a round button — click to play, click again to pause.
+
+**Double-click any picture or video to zoom (v3.3)**: a full-screen dark overlay opens — wheel to
+zoom (0.6×–8×), drag to pan, double-click the background to reset, `Esc` or the top-right `×` to
+close. A video is *moved* into the overlay and keeps playing from where it was; on close it goes back
+exactly where it belongs. Pictures that are cropped by their container show in full. Small icons
+(under 140px wide or 80px tall) are ignored so you don't trigger it by accident; there is a switch
+under "Other" in the settings panel; in edit mode (`E`) double-click still edits text.
 
 Video autoplay is on by default (GUI checkbox, `--no-autoplay` to disable). Audio (mp3/wav embedded
 in the deck) is click-to-play by default; enable "autoplay audio on slide enter" in the GUI or pass
@@ -486,7 +501,7 @@ Manual dispatch falls back to 3.2.0.
   PNG, with caching and a timeout
 - `pptreader/fonts.py` — embedded-font unpacking, local-font fallback, `@font-face` generation
 - `pptreader/shell.py` — outer HTML, paging script, ink layer, quick picker, settings panel,
-  simple editing
+  simple editing, zoom view (`#zoom`)
 - `pptreader/core.py` — the pipeline (notes, title, per-item autoplay list, launching the browser)
 - `pptreader/pack.py` — packages the output folder (store-only zip, deflate zip, tar.gz, 7z)
 - `pptreader/gui.py` — Tkinter UI
@@ -494,7 +509,7 @@ Manual dispatch falls back to 3.2.0.
 This section is the entry map for changing code: whenever a module is added, its responsibility
 shifts, or a file is renamed, **this list must be updated in the same commit**.
 
-## What this round (v2.0 → v3.2) added
+## What this round (v2.0 → v3.3) added
 
 | Version | Feature | Where |
 | --- | --- | --- |
@@ -504,6 +519,7 @@ shifts, or a file is renamed, **this list must be updated in the same commit**.
 | 2.7.0 / 2.7.5 | Quick slide picker (hidden slides excluded) + its toggle | `#qb` in `shell.py` |
 | 3.0.0 | Four table gaps closed + charts/SmartArt as images + gradient text | `render.py:_table`, `pptreader/office.py` |
 | 3.2.0 | Simple editing (drag / retype / export edits.json and a new HTML) | `EDIT_JS` in `shell.py` |
+| 3.3.0 | Double-click a picture/video to zoom (wheel zoom, drag to pan, video moved in place) | `#zoom` in `shell.py` |
 
 ## Layout fidelity (fixes from 2026-12-19)
 
@@ -619,6 +635,7 @@ The construction plan for upcoming versions is in [ROADMAP.md](ROADMAP.md); scop
 | `v2.7.5` | Toggle for the slide picker | done |
 | `v3.0.0` | Table gaps closed, charts/SmartArt/WordArt exported as images (optional, needs local PowerPoint), gradient text | done |
 | `v3.2.0` | In-exe viewing with simple editing (drag, edit text, export `edits.json` or a new HTML) | done |
+| `v3.3.0` | Double-click a picture/video to zoom (wheel zoom, drag to pan, `Esc` to close, switchable in settings) | done |
 | `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); ffmpeg bundled into the installer and the portable build; confirm "wait for media to finish" before converting, background audio continues across slides | planned |
 
 Every release must pass the "don't break it" rules in ROADMAP: new features get switches, failures

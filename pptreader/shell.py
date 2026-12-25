@@ -88,6 +88,21 @@ body.keysleft #edge{left:16px}
 body.qbon .stage{top:calc(50% - 66px)}
 body.qbon #tools{bottom:148px}
 body.qbon #toast{bottom:150px}
+/* ---- 双击放大查看（v3.3） ---- */
+#zoom{position:fixed;inset:0;z-index:60;display:none;background:rgba(8,9,11,.94);
+  overflow:hidden;touch-action:none}
+#zoom.on{display:block}
+#zoom .zbox{position:absolute;left:50%;top:50%;transform-origin:50% 50%;cursor:grab;
+  will-change:transform}
+#zoom .zbox.drag{cursor:grabbing}
+#zoom img,#zoom video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+#zoom .zx{position:absolute;right:16px;top:14px;width:36px;height:36px;border-radius:50%;
+  border:0;cursor:pointer;z-index:2;background:rgba(255,255,255,.14);color:#fff;
+  font:20px/1 "Microsoft YaHei UI",sans-serif}
+#zoom .zx:hover{background:rgba(255,255,255,.3)}
+#zoom .zh{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:2;
+  color:#d5d9de;background:rgba(0,0,0,.5);border-radius:20px;padding:5px 14px;
+  font:13px/1.5 "Microsoft YaHei UI",sans-serif;pointer-events:none}
 #gear{position:fixed;right:14px;top:14px;z-index:43;width:36px;height:36px;border-radius:50%;
   border:none;cursor:pointer;background:rgba(0,0,0,.5);color:#fff;font-size:17px;line-height:1;
   opacity:0;transition:opacity .2s}
@@ -198,7 +213,9 @@ JS = r"""
            /* v2.0 / v2.5 / v2.7 新增，都可关 */
            ink:!!DEF.ink, keysSide:(DEF.keysSide||'right'), swipe:(DEF.swipe!==0),
            qb:!!DEF.qb, tool:(DEF.tool||'pen'), inkW:(DEF.inkW||4),
-           inkC:(DEF.inkC||'#e8433a')};
+           inkC:(DEF.inkC||'#e8433a'),
+           /* v3.3：双击图片/视频放大查看，默认开 */
+           zoom:(DEF.zoom===undefined?true:!!DEF.zoom)};
   try{
     var _sv=JSON.parse(localStorage.getItem('qy:'+location.pathname)||'{}');
     for(var _k in _sv){ if(SET.hasOwnProperty(_k)) SET[_k]=_sv[_k]; }
@@ -434,6 +451,7 @@ JS = r"""
 
   function go(n,keep){
     if(!slides.length) return;
+    if(ZOOM.on) zoomClose();
     n=Math.max(0,Math.min(slides.length-1,n));
     var prevEl=slides[cur];
     if(prevEl){ stopAllMedia(prevEl); prevEl.classList.remove('on'); }
@@ -572,13 +590,21 @@ JS = r"""
   document.addEventListener('click',function(e){
     if(followLink(e)) return;
     if(SET.ink) return;                       /* 批注模式下点击＝画画，不翻页 */
+    if(ZOOM.on) return;
     if(Date.now()-swipedAt<400) return;       /* 刚滑动过，别再算一次点击 */
-    if(e.target.closest && e.target.closest('#bar,#notes,#panel,#gear,#tools,#qb,#edge,video,.ap,a')) return;
+    if(e.target.closest && e.target.closest('#bar,#notes,#panel,#gear,#tools,#qb,#edge,#zoom,video,.ap,a')) return;
+    /* 双击图片/视频是「放大查看」，把第一下点击延后一下，别顺手翻页 */
+    if(SET.zoom && zoomWorthy(e.target)){
+      clearTimeout(mediaClickT);
+      mediaClickT=setTimeout(function(){ if(!ZOOM.on) advance(); },260);
+      return;
+    }
     advance();
   });
   window.addEventListener('wheel',function(e){
+    if(ZOOM.on) return;
     if(Math.abs(e.deltaY)<8) return;
-    if(e.target.closest && e.target.closest('video,.ap,#panel,#gear')) return;
+    if(e.target.closest && e.target.closest('video,.ap,#panel,#gear,#zoom')) return;
     if(e.deltaY>0) advance(); else back();
   },{passive:true});
   window.addEventListener('resize',fit);
@@ -789,7 +815,7 @@ JS = r"""
   var swipeStart=null, swipedAt=0;
   document.addEventListener('pointerdown',function(e){
     if(!SET.swipe||SET.ink) return;
-    if(e.target.closest && e.target.closest('#bar,#panel,#tools,#qb,#gear,#edge,video,.ap,a')) return;
+    if(e.target.closest && e.target.closest('#bar,#panel,#tools,#qb,#gear,#edge,#zoom,video,.ap,a')) return;
     swipeStart={x:e.clientX,y:e.clientY,t:Date.now()};
   });
   document.addEventListener('pointerup',function(e){
@@ -862,6 +888,142 @@ JS = r"""
     document.body.classList.toggle('qbon', SET.qb);
     inkSize(); fit();
   }
+
+  /* ================= v3.3 双击放大查看 ================= */
+  /* 图片：双击弹出全屏浮层，滚轮缩放、拖动平移；
+     视频：双击把播放器搬进浮层放大播放，退出时放回原位、进度不丢。
+     图片被容器裁过（overflow:hidden）时，放大看的是整张原图。 */
+  var ZOOM={on:false, el:null, box:null, owner:null, sib:null, saved:null,
+            s:1, x:0, y:0, fit:1, drag:null};
+  var mediaClickT=null;
+  function zoomWorthy(t){
+    if(!SET.zoom) return null;
+    if(!t||!t.tagName) return null;
+    if(t.tagName!=='IMG'&&t.tagName!=='VIDEO') return null;
+    if(window.__EDIT_ON__) return null;              /* 编辑模式下双击＝改字，不放大 */
+    if(!t.closest||!t.closest('.slide')) return null;
+    var r=t.getBoundingClientRect();
+    if(r.width<140||r.height<80) return null;        /* 小图标不放 */
+    return t;
+  }
+  function zoomApply(){
+    if(!ZOOM.box) return;
+    ZOOM.box.style.transform='translate(-50%,-50%) translate('+ZOOM.x+'px,'+ZOOM.y+'px) scale('+ZOOM.s+')';
+  }
+  function zoomOpen(src){
+    var z=document.getElementById('zoom'); if(!z) return;
+    var box=z.querySelector('.zbox'); if(!box) return;
+    var vw=innerWidth, vh=innerHeight, w=0, h=0;
+    box.innerHTML='';
+    ZOOM.el=src; ZOOM.box=box; ZOOM.s=1; ZOOM.x=0; ZOOM.y=0;
+    if(src.tagName==='VIDEO'){
+      ZOOM.owner=src.parentNode; ZOOM.sib=src.nextSibling;
+      ZOOM.saved={cls:src.className, style:src.getAttribute('style')||''};
+      w=src.videoWidth||Math.round(src.getBoundingClientRect().width);
+      h=src.videoHeight||Math.round(src.getBoundingClientRect().height);
+      src.className='';
+      src.setAttribute('style','width:100%;height:100%;position:static;left:auto;top:auto;transform:none;object-fit:contain');
+      try{ src.controls=true; }catch(e){}
+      box.appendChild(src);
+    }else{
+      var im=document.createElement('img');
+      im.src=src.currentSrc||src.src;
+      im.alt='';
+      box.appendChild(im);
+      w=src.naturalWidth||Math.round(src.getBoundingClientRect().width);
+      h=src.naturalHeight||Math.round(src.getBoundingClientRect().height);
+    }
+    if(!w||!h){ w=Math.round(vw*0.8); h=Math.round(vh*0.8); }
+    var fit=Math.min(vw*0.92/w, vh*0.86/h);
+    if(!(fit>0)) fit=1;
+    ZOOM.fit=fit;
+    box.style.width=Math.round(w*fit)+'px';
+    box.style.height=Math.round(h*fit)+'px';
+    zoomApply();
+    z.classList.add('on');
+    document.body.classList.add('zooming');
+    ZOOM.on=true;
+  }
+  function zoomClose(){
+    var z=document.getElementById('zoom'); if(!z||!ZOOM.on) return;
+    var src=ZOOM.el;
+    if(src&&src.tagName==='VIDEO'&&ZOOM.owner){
+      try{
+        if(ZOOM.saved){
+          src.className=ZOOM.saved.cls||'';
+          if(ZOOM.saved.style) src.setAttribute('style',ZOOM.saved.style);
+          else src.removeAttribute('style');
+        }
+        if(ZOOM.sib&&ZOOM.sib.parentNode===ZOOM.owner) ZOOM.owner.insertBefore(src,ZOOM.sib);
+        else ZOOM.owner.appendChild(src);
+      }catch(e){}
+    }
+    var box=z.querySelector('.zbox'); if(box) box.innerHTML='';
+    z.classList.remove('on');
+    document.body.classList.remove('zooming');
+    ZOOM.on=false; ZOOM.el=null; ZOOM.box=null; ZOOM.owner=null; ZOOM.sib=null;
+    ZOOM.saved=null; ZOOM.drag=null; ZOOM.s=1; ZOOM.x=0; ZOOM.y=0;
+  }
+  (function(){
+    var z=document.getElementById('zoom'); if(!z) return;
+    z.addEventListener('wheel',function(e){
+      if(!ZOOM.on) return;
+      e.preventDefault(); e.stopPropagation();
+      ZOOM.s=Math.max(0.6,Math.min(8,ZOOM.s+(e.deltaY<0?0.18:-0.18)));
+      if(ZOOM.s<=1){ ZOOM.x=0; ZOOM.y=0; }
+      zoomApply();
+    },{passive:false});
+    z.addEventListener('pointerdown',function(e){
+      if(!ZOOM.on) return;
+      e.preventDefault(); e.stopPropagation();
+      if(e.target===z){ zoomClose(); return; }
+      if(ZOOM.s<=1) return;
+      ZOOM.drag={x:e.clientX-ZOOM.x, y:e.clientY-ZOOM.y};
+      if(ZOOM.box) ZOOM.box.classList.add('drag');
+      try{ z.setPointerCapture(e.pointerId); }catch(err){}
+    });
+    z.addEventListener('pointermove',function(e){
+      if(!ZOOM.on||!ZOOM.drag) return;
+      e.preventDefault();
+      ZOOM.x=e.clientX-ZOOM.drag.x; ZOOM.y=e.clientY-ZOOM.drag.y;
+      zoomApply();
+    });
+    function endDrag(){
+      ZOOM.drag=null;
+      if(ZOOM.box) ZOOM.box.classList.remove('drag');
+    }
+    z.addEventListener('pointerup',endDrag);
+    z.addEventListener('pointercancel',endDrag);
+    z.addEventListener('dblclick',function(e){
+      if(!ZOOM.on) return;
+      e.preventDefault(); e.stopPropagation();
+      if(e.target===z||(e.target.classList&&e.target.classList.contains('zbox'))){
+        ZOOM.s=1; ZOOM.x=0; ZOOM.y=0; zoomApply();
+      }
+    });
+    var x=z.querySelector('.zx');
+    if(x) x.addEventListener('click',function(e){ e.stopPropagation(); zoomClose(); });
+    /* 双击媒体：捕获阶段拦下，先于「双击画面切全屏」和翻页 */
+    document.addEventListener('dblclick',function(e){
+      if(ZOOM.on) return;
+      var t=zoomWorthy(e.target);
+      if(!t) return;
+      clearTimeout(mediaClickT);
+      e.preventDefault(); e.stopPropagation();
+      zoomOpen(t);
+    },true);
+    document.addEventListener('keydown',function(e){
+      if(!ZOOM.on) return;
+      var k=e.key;
+      if(k==='Escape'||k==='Backspace'){ e.preventDefault(); e.stopPropagation(); zoomClose(); }
+      else if(k==='0'){ ZOOM.s=1; ZOOM.x=0; ZOOM.y=0; zoomApply(); e.preventDefault(); e.stopPropagation(); }
+      else if(k==='ArrowRight'||k==='ArrowLeft'||k==='ArrowUp'||k==='ArrowDown'||
+              k===' '||k==='Enter'||k==='PageDown'||k==='PageUp'){
+        e.preventDefault(); e.stopPropagation();
+      }
+    },true);
+    window.addEventListener('resize',function(){ if(ZOOM.on) zoomClose(); });
+  })();
 
   var start=parseInt((location.hash||'').replace('#',''),10)||1;
   var vtot=0; for(var i=0;i<slides.length;i++) if(!isHid(i)) vtot++;
@@ -943,6 +1105,7 @@ JS = r"""
   bindCheck('pInk','ink',function(){ inkSync(); });
   bindCheck('pSwipe','swipe');
   bindCheck('pQb','qb',function(){ applyQb(SET.qb); });
+  bindCheck('pZoom','zoom',function(){ if(!SET.zoom&&ZOOM.on) zoomClose(); });
   var pKR=document.getElementById('pKeysR'), pKL=document.getElementById('pKeysL');
   function setKeysSide(v){
     SET.keysSide=v; saveSet(); applyKeysSide();
@@ -1005,6 +1168,7 @@ PANEL = """<button id="gear" title="设置（S）">⚙</button>
   <div class="grp">
     <h3>其它</h3>
     <label><input type="checkbox" id="tAnim">页面切换与入场动画</label>
+    <label><input type="checkbox" id="pZoom">双击图片或视频放大查看</label>
     <p class="hint">设置会自动记住。按 S 开关本面板，Esc 关闭。</p>
   </div>
 </div>"""
@@ -1032,6 +1196,12 @@ TOOLS = """<div id="tools">
   <button id="inkUndo" title="撤销（Ctrl+Z）">↶</button>
   <button id="inkClear" title="清空本页">清空</button>
   <button id="inkClose" title="退出批注（D）">✕</button>
+</div>"""
+
+ZOOM = """<div id="zoom">
+  <button class="zx" title="关闭（Esc）">×</button>
+  <div class="zbox"></div>
+  <div class="zh">滚轮缩放 · 拖动平移 · 双击空白复位 · Esc 关闭</div>
 </div>"""
 
 EDGE = """<div id="edge">
@@ -1323,6 +1493,7 @@ def build_html(title, slides_html, fontface_css="", notes=None, meta=None,
 {tools}
 {edge}
 {panel}
+{zoom}
 {editbar}
 <div id="bar">
   <button id="prev" title="上一页（←）">◀</button>
@@ -1342,7 +1513,7 @@ window.__META__={meta};window.__SET__={setv};window.__EDITABLE__={editable};</sc
                                           "aCross": 1,
                                           "aAuto": 1 if audio_autoplay else 0},
                                          ensure_ascii=False),
-                         panel=PANEL, tools=TOOLS, edge=EDGE,
+                         panel=PANEL, tools=TOOLS, edge=EDGE, zoom=ZOOM,
                          editcss=EDIT_CSS if editable else "",
                          editbar=EDIT_BAR if editable else "",
                          editjs=EDIT_JS if editable else "",
