@@ -1081,6 +1081,17 @@ class Renderer:
             self.warn("视频格式 %s 浏览器可能无法播放（建议在 PPT 里改用 mp4/H.264）" % ext)
         pos = ('poster="%s" ' % poster) if poster else ""
         la, lc = self._shape_link(el, ctx) if el is not None else ("", "")
+        # 视频框又扁又小（常见于被人拖成一条窄带的视频）：浏览器原生控件条塞不进去，
+        # 只会露出进度条、看不到播放键。这类改成「封面 + 点一下放大播放」。
+        thin = g["h"] < 60 or (g["h"] > 0 and g["w"] / g["h"] > 6.5)
+        if thin:
+            xs = " xs" if g["h"] < 34 else ""
+            return ('<div class="s mvmini%s" style="%s;background:#000"%s%s%s>'
+                    '<video class="mv" src="%s" %splaysinline preload="metadata" '
+                    'style="width:100%%;height:100%%;object-fit:contain"></video>'
+                    '<span class="mvpb" title="点击放大播放"><i>\u25b6</i>'
+                    '<em>播放</em></span></div>'
+                    % (xs, self._box_css(g), anim, la, mi_attr, url, pos))
         return ('<div class="s%s" style="%s;background:#000"%s%s%s>'
                 '<video class="mv" src="%s" %scontrols playsinline preload="metadata" '
                 'style="width:100%%;height:100%%;object-fit:contain"></video></div>'

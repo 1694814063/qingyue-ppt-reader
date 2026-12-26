@@ -78,6 +78,7 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 | S | 打开/关闭设置栏 |
 | D | 开/关批注（页面上直接用笔画） |
 | Q | 开/关快速选页栏 |
+| L | 开/关左侧缩略图预览栏 |
 | E | 开/关简易编辑（拖动元素、双击改字） |
 | 1–7 | 批注模式下切工具：画笔/荧光笔/直线/箭头/矩形/椭圆/橡皮 |
 | Ctrl+Z / Delete | 撤掉上一笔 / 清空本页批注 |
@@ -91,6 +92,11 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 翻页按键位置：设置栏「翻页」里可以选按钮放右侧或左侧，还能开「滑动换页」
 （上/下/左/右拖一下翻页，阈值 70px）。快速选页栏按 `Q` 打开，隐藏页不会出现在里面。
 
+**左侧缩略图预览栏（v3.5）**：默认就开着，画面左边一列按放映顺序排好的缩略图（隐藏页同样不出现），
+点哪张就跳到哪张，当前页描蓝边并自动滚到视野中间；按 `L` 或设置栏「翻页 → 显示左侧缩略图预览栏」开关。
+它和底部快速选页栏共用同一套缩略图，开一个另一个自动让位，不会多占一倍内存；
+全屏放映时鼠标不动它自己隐去，动一下鼠标再出来。
+
 简易编辑（`E`）：拖动元素改位置、双击文字直接改，改动存在浏览器本地；
 编辑栏上可以「导出 edits.json」「导入」「导出为新 HTML」「还原」。
 原始 `index.html` 一个字节都不改。单文件版、超过 60 页或 HTML 超过 80MB 的只放映不给编辑。
@@ -102,6 +108,10 @@ python pptreader.py 家长会.pptx --no-notices    # 输出目录里不附「第
 视频是**把播放器搬进浮层**继续播（不重新开始、进度不丢），关闭后原样放回页面。
 被容器裁掉一部分的图片，放大看到的是整张原图。小图标（宽 <140px 或高 <80px）不响应，
 免得误触；设置栏「其它」里有开关可以整个关掉；编辑模式（`E`）下双击仍是改文字。
+
+**又扁又小的视频框（v3.5）**：PPT 里被人拖成一条窄带（高不到 60px，或宽高比超过 6.5:1）的视频，
+浏览器原生控件条塞不进去，只会露出进度条、看不到播放键。这类现在改成**封面 + 左侧「▶ 播放」小按钮**，
+点一下就把它搬进放大浮层整屏播放（原生控件、自动开播、声音不静音），关掉后原样放回页面；双击它也一样能放大。
 
 ### 音视频自动播放：默认跟 PPT 一致（v3.4）
 
@@ -209,7 +219,7 @@ Windows runner 上打三件套并自动发一个同名 Release，版本号从 ta
 
 这一节是改代码的入口目录：新增模块、模块职责变化或文件改名时，**同一次提交里必须把这里改到与代码一致**。
 
-## 这一轮（v2.0 → v3.4）做了什么
+## 这一轮（v2.0 → v3.5）做了什么
 
 | 版本 | 内容 | 在哪 |
 | --- | --- | --- |
@@ -222,6 +232,7 @@ Windows runner 上打三件套并自动发一个同名 Release，版本号从 ta
 | 3.3.0 | 双击图片/视频放大查看（滚轮缩放、拖动平移、视频原地搬运） | `shell.py` 的 `#zoom` |
 | 3.4.0 | 自动播放默认跟 PPT 一致；转换前弹窗逐条确认，可试看 | `core.scan_media`/`ppt_autoplay_flags`、`gui.media_dialog` |
 | 3.4.1 | 箭头这类连接线跟着一起做入场动画（以前一进页就摆在那） | `render.py` 的 `_conn` |
+| 3.5.0 | 左侧缩略图预览栏；窄条视频改「封面 + 点一下放大播放」 | `shell.py` 的 `#rail` / `.mvmini`、`render.py:_media` |
 
 ## 排版保真（2026-12-19 修正）
 
@@ -322,6 +333,7 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 | `v3.3.0` | 双击图片/视频放大查看（滚轮缩放、拖动平移、`Esc` 关闭，可在设置里关） |
 | `v3.4.0` | 音视频自动播放默认按 PPT 设置；转换前弹窗逐条确认并可试看 |
 | `v3.4.1` | 修：箭头（连接线）不参与入场动画，一进页就出现 |
+| `v3.5.0` | 左侧缩略图预览栏（点击跳页、当前页高亮）；窄条视频改成「封面 + 点一下放大播放」 |
 | `v4.0.0` | PPT 转视频，三种引擎自选（PowerPoint 导出 / HTML 录帧 / 静态快速）；ffmpeg 打进安装包与便携版；转换前确认是否播完再跳，背景音频跨页连续 |
 
 每个版本发布前都要过一遍 ROADMAP 里的「防崩总则」：新功能带开关、失败只降级不抛异常、
@@ -416,6 +428,7 @@ To really shrink it, transcode the video (1080p→720p, half the bitrate) or del
 | S | open / close the settings panel |
 | D | toggle ink (annotate right on the slide) |
 | Q | toggle the quick slide picker |
+| L | toggle the left thumbnail rail |
 | E | toggle simple editing (drag elements, edit text) |
 | 1–7 | ink tools: pen / highlighter / line / arrow / rect / ellipse / eraser |
 | Ctrl+Z / Delete | undo the last stroke / clear this slide's ink |
@@ -427,6 +440,13 @@ line, arrow, rectangle, ellipse, eraser; six colors, width 1–18, undo, clear.
 Right-click erases one stroke. **Ink lives only for the current session and is never written into
 the HTML.** Paging buttons can sit on the left or right, and swipe-to-turn (70px) is a setting too.
 The quick picker leaves hidden slides out entirely.
+
+**Left thumbnail rail (v3.5)**: on by default — a column of thumbnails down the left edge in
+presentation order (hidden slides excluded again). Click one to jump there; the current slide is
+outlined in blue and scrolled into view. Toggle it with `L` or under "Paging → left thumbnail rail".
+It shares the very same thumbnail nodes with the bottom quick picker, so enabling one hands the
+tiles over from the other instead of cloning them twice; in fullscreen it fades out while the mouse
+is idle and comes back as soon as you move.
 
 Simple editing (`E`): drag elements to reposition, double-click text to edit; changes are stored in
 the browser, and the edit bar can export `edits.json`, import it, export a new HTML, or reset.
@@ -442,6 +462,12 @@ close. A video is *moved* into the overlay and keeps playing from where it was; 
 exactly where it belongs. Pictures that are cropped by their container show in full. Small icons
 (under 140px wide or 80px tall) are ignored so you don't trigger it by accident; there is a switch
 under "Other" in the settings panel; in edit mode (`E`) double-click still edits text.
+
+**Very thin video boxes (v3.5)**: a video that was dragged into a narrow strip inside PowerPoint
+(under 60px tall, or wider than 6.5:1) has no room for the browser's native control bar — only the
+progress bar shows and the play button is cut off. Such clips now render as **poster + a small
+"▶ play" pill on the left**; one click moves the player into the full-screen zoom overlay and starts
+it (native controls, sound on), and closing puts it back exactly where it belongs. Double-click works too.
 
 **Autoplay follows the deck by default (v3.4)**: before converting, if the deck has any audio or
 video the app pops up a confirmation window listing every clip. The checkboxes start from
@@ -564,7 +590,7 @@ Manual dispatch falls back to 3.2.0.
 This section is the entry map for changing code: whenever a module is added, its responsibility
 shifts, or a file is renamed, **this list must be updated in the same commit**.
 
-## What this round (v2.0 → v3.4) added
+## What this round (v2.0 → v3.5) added
 
 | Version | Feature | Where |
 | --- | --- | --- |
@@ -577,6 +603,7 @@ shifts, or a file is renamed, **this list must be updated in the same commit**.
 | 3.3.0 | Double-click a picture/video to zoom (wheel zoom, drag to pan, video moved in place) | `#zoom` in `shell.py` |
 | 3.4.0 | Autoplay defaults to the deck's own settings; confirmation dialog with preview before converting | `core.scan_media` / `ppt_autoplay_flags`, `gui.media_dialog` |
 | 3.4.1 | Arrow connectors now take part in entrance animations (they used to be visible from the start) | `_conn` in `render.py` |
+| 3.5.0 | Left thumbnail rail; thin video strips become "poster + click to play enlarged" | `#rail` / `.mvmini` in `shell.py`, `_media` in `render.py` |
 
 ## Layout fidelity (fixes from 2026-12-19)
 
@@ -695,6 +722,7 @@ The construction plan for upcoming versions is in [ROADMAP.md](ROADMAP.md); scop
 | `v3.3.0` | Double-click a picture/video to zoom (wheel zoom, drag to pan, `Esc` to close, switchable in settings) | done |
 | `v3.4.0` | Autoplay follows the deck; confirmation dialog with a preview button before the HTML is built | done |
 | `v3.4.1` | Fix: arrow connectors were not animated and showed up as soon as the slide opened | done |
+| `v3.5.0` | Left thumbnail rail (click to jump, current slide highlighted); thin video strips render as poster + click to play enlarged | done |
 | `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); ffmpeg bundled into the installer and the portable build; confirm "wait for media to finish" before converting, background audio continues across slides | planned |
 
 Every release must pass the "don't break it" rules in ROADMAP: new features get switches, failures
