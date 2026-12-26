@@ -233,6 +233,7 @@ Windows runner 上打三件套并自动发一个同名 Release，版本号从 ta
 | 3.4.0 | 自动播放默认跟 PPT 一致；转换前弹窗逐条确认，可试看 | `core.scan_media`/`ppt_autoplay_flags`、`gui.media_dialog` |
 | 3.4.1 | 箭头这类连接线跟着一起做入场动画（以前一进页就摆在那） | `render.py` 的 `_conn` |
 | 3.5.0 | 左侧缩略图预览栏；窄条视频改「封面 + 点一下放大播放」 | `shell.py` 的 `#rail` / `.mvmini`、`render.py:_media` |
+| 3.5.1 | 窄条视频不再点一下放大：换成按视频框大小自动缩小的控件条（播放键、进度、时间跟着缩） | `shell.py` 的 `.vmc` / `mediaMini()` / `vminiSize()` |
 
 ## 排版保真（2026-12-19 修正）
 
@@ -334,6 +335,7 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 | `v3.4.0` | 音视频自动播放默认按 PPT 设置；转换前弹窗逐条确认并可试看 |
 | `v3.4.1` | 修：箭头（连接线）不参与入场动画，一进页就出现 |
 | `v3.5.0` | 左侧缩略图预览栏（点击跳页、当前页高亮）；窄条视频改成「封面 + 点一下放大播放」 |
+| `v3.5.1` | 窄条视频不再点一下放大：控件条按视频框大小自动缩小，又扁又小的框里也能直接看到播放键、点进度条 |
 | `v4.0.0` | PPT 转视频，三种引擎自选（PowerPoint 导出 / HTML 录帧 / 静态快速）；ffmpeg 打进安装包与便携版；转换前确认是否播完再跳，背景音频跨页连续 |
 
 每个版本发布前都要过一遍 ROADMAP 里的「防崩总则」：新功能带开关、失败只降级不抛异常、
@@ -604,6 +606,7 @@ shifts, or a file is renamed, **this list must be updated in the same commit**.
 | 3.4.0 | Autoplay defaults to the deck's own settings; confirmation dialog with preview before converting | `core.scan_media` / `ppt_autoplay_flags`, `gui.media_dialog` |
 | 3.4.1 | Arrow connectors now take part in entrance animations (they used to be visible from the start) | `_conn` in `render.py` |
 | 3.5.0 | Left thumbnail rail; thin video strips become "poster + click to play enlarged" | `#rail` / `.mvmini` in `shell.py`, `_media` in `render.py` |
+| 3.5.1 | Thin strips no longer zoom on click: the control bar itself scales down to the video box (play button, progress and time shrink with it) | `.vmc` / `mediaMini()` / `vminiSize()` in `shell.py` |
 
 ## Layout fidelity (fixes from 2026-12-19)
 
@@ -723,6 +726,7 @@ The construction plan for upcoming versions is in [ROADMAP.md](ROADMAP.md); scop
 | `v3.4.0` | Autoplay follows the deck; confirmation dialog with a preview button before the HTML is built | done |
 | `v3.4.1` | Fix: arrow connectors were not animated and showed up as soon as the slide opened | done |
 | `v3.5.0` | Left thumbnail rail (click to jump, current slide highlighted); thin video strips render as poster + click to play enlarged | done |
+| `v3.5.1` | Thin strips no longer zoom on click: the control bar scales down to the video box, so even a very short frame shows a usable play button and seek bar | done |
 | `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); ffmpeg bundled into the installer and the portable build; confirm "wait for media to finish" before converting, background audio continues across slides | planned |
 
 Every release must pass the "don't break it" rules in ROADMAP: new features get switches, failures

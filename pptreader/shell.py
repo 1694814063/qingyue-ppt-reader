@@ -39,20 +39,30 @@ body:not(.showap) .ap{display:none !important}
 .ap.playing span{opacity:.001}
 .ap.playing::after{content:"";position:absolute;inset:26%;border-left:7px solid #fff;
   border-right:7px solid #fff}
-/* ---- v3.5 很扁很小的视频框：原生控件条塞不下，改成封面 + 放大播放 ---- */
-.mvmini{cursor:zoom-in;overflow:hidden}
-.mvmini video{pointer-events:none}
-.mvmini .mvpb{position:absolute;left:6px;top:50%;transform:translateY(-50%);
-  display:flex;align-items:center;gap:5px;padding:3px 9px 3px 3px;border-radius:14px;
-  background:rgba(0,0,0,.58);color:#fff;font:12px/1 "Microsoft YaHei UI",sans-serif;
-  pointer-events:none;transition:background .18s}
-.mvmini .mvpb i{width:18px;height:18px;min-width:18px;border-radius:50%;background:#fff;color:#111;
-  display:flex;align-items:center;justify-content:center;font-style:normal;font-size:9px;
-  padding-left:1px}
-.mvmini .mvpb em{font-style:normal;opacity:.95}
-.mvmini.xs .mvpb{padding:2px;gap:0}
-.mvmini.xs .mvpb em{display:none}
-.mvmini:hover .mvpb{background:rgba(58,134,255,.92)}
+/* ---- v3.5.1 又扁又小的视频框：控件条按视频框大小缩放（原生控件条塞不下就换掉它） ---- */
+.s.mini{overflow:hidden;background:#000}
+.s.mini video{cursor:pointer}
+.s.mini .vmc{position:absolute;left:0;right:0;bottom:0;z-index:3;
+  display:flex;align-items:center;box-sizing:border-box;
+  background:linear-gradient(transparent,rgba(0,0,0,.8) 45%);
+  color:#fff;font-family:"Microsoft YaHei UI",system-ui,sans-serif;
+  opacity:0;transition:opacity .18s;touch-action:none}
+.s.mini.paused .vmc,.s.mini:hover .vmc,.s.mini .vmc:hover{opacity:1}
+.s.mini .vmc .vmp{flex:0 0 auto;padding:0;border:0;border-radius:50%;cursor:pointer;
+  background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center}
+.s.mini .vmc .vmp:hover{background:#fff}
+.s.mini .vmc .vmp::before{content:"";display:block;box-sizing:border-box;
+  border-style:solid;border-color:transparent;border-width:.34em 0 .34em .58em;
+  border-left-color:#111;margin-left:.1em}
+.s.mini .vmc .vmp.on::before{border:0;width:.17em;height:.66em;margin:0;background:#111;
+  box-shadow:.27em 0 0 #111}
+.s.mini .vmc .vms{position:relative;flex:1 1 auto;min-width:0;cursor:pointer;
+  background:rgba(255,255,255,.34);border-radius:99px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.s.mini .vmc .vms i{position:absolute;left:0;top:0;bottom:0;width:0;
+  background:#3a86ff;border-radius:99px}
+.s.mini .vmc .vmt{flex:0 0 auto;font-variant-numeric:tabular-nums;opacity:.92;
+  text-shadow:0 1px 2px rgba(0,0,0,.6)}
 /* ---- 批注层 ---- */
 #ink{position:fixed;inset:0;z-index:34;pointer-events:none;touch-action:none}
 #ink.on{pointer-events:auto;cursor:crosshair}
@@ -419,6 +429,7 @@ JS = r"""
       var st=slides[i].querySelector('.stage');
       if(st) st.style.transform='translate(-50%,-50%) scale('+s+')';
     }
+    mediaMini();
   }
   function escapeHtml(s){return s.replace(/[&<>]/g,function(c){
     return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
@@ -502,6 +513,7 @@ JS = r"""
     }
     applyTransition(slides[cur]);
     startAllMedia(slides[cur]);
+    mediaMini();
     inkLoad(); qbMark(); railMark();
     /* 刚才被浏览器拦住没播成的音频，趁这次按键/点击的用户手势补播 */
     if(pending.length){
@@ -883,7 +895,7 @@ JS = r"""
       inner.style.cssText='position:absolute;left:0;top:0;width:'+sw+'px;height:'+sh+'px;'+
                           'transform-origin:0 0;overflow:hidden;background:#fff';
       inner.innerHTML=slides[i].innerHTML;
-      [].slice.call(inner.querySelectorAll('video,audio,.ap')).forEach(function(m){
+      [].slice.call(inner.querySelectorAll('video,audio,.ap,.vmc')).forEach(function(m){
         if(m.parentNode) m.parentNode.removeChild(m);
       });
       [].slice.call(inner.querySelectorAll('.stage')).forEach(function(st){
@@ -1051,6 +1063,7 @@ JS = r"""
     document.body.classList.remove('zooming');
     ZOOM.on=false; ZOOM.el=null; ZOOM.box=null; ZOOM.owner=null; ZOOM.sib=null;
     ZOOM.saved=null; ZOOM.drag=null; ZOOM.s=1; ZOOM.x=0; ZOOM.y=0;
+    try{ mediaMini(); }catch(e){}
   }
   (function(){
     var z=document.getElementById('zoom'); if(!z) return;
@@ -1110,18 +1123,147 @@ JS = r"""
         e.preventDefault(); e.stopPropagation();
       }
     },true);
-    /* v3.5 很扁很小的视频框：点一下把播放器搬进浮层放大播放（原生控件条塞不下） */
-    document.addEventListener('click',function(e){
-      var b=e.target.closest?e.target.closest('.mvmini'):null;
-      if(!b||ZOOM.on) return;
-      var v=b.querySelector('video'); if(!v) return;
-      e.preventDefault(); e.stopPropagation();
-      zoomOpen(v);
-      try{ v.muted=false; v.controls=true; }catch(err){}
-      var p=v.play(); if(p&&p.catch) p.catch(function(){});
-    },true);
     window.addEventListener('resize',function(){ if(ZOOM.on) zoomClose(); });
   })();
+
+  /* ============ v3.5.1 小视频框：控件条按框大小缩放 ============ */
+  /* 原生控件条有固定最小高度，框矮了就只剩一条进度条；这里量到框在屏幕上的实际
+     尺寸，矮到塞不下原生控件时改用自绘的迷你控件条（按钮、进度、时间全都跟着缩小）。*/
+  function mmClamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+  function vminiToggle(v){
+    if(!v) return;
+    if(v.paused||v.ended){
+      try{ v.muted=false; }catch(e){}
+      var p=v.play();
+      if(p&&p.catch) p.catch(function(){ toast('这个视频浏览器没能自动播放，再点一次播放键'); });
+    }else{
+      try{ v.pause(); }catch(e){}
+    }
+  }
+  function vminiFmt(x){
+    x=Math.max(0,Math.floor(x||0));
+    return Math.floor(x/60)+':'+('0'+(x%60)).slice(-2);
+  }
+  function vminiFill(v,box){
+    var c=box&&box.querySelector?box.querySelector('.vmc'):null;
+    if(!c) return;
+    var bar=c.querySelector('.vms i'), tt=c.querySelector('.vmt');
+    var d=v.duration, pct=0;
+    if(isFinite(d)&&d>0) pct=(v.currentTime||0)/d*100;
+    if(bar) bar.style.width=pct.toFixed(2)+'%';
+    if(tt) tt.textContent=vminiFmt(v.currentTime)+((isFinite(d)&&d>0)?(' / '+vminiFmt(d)):'');
+  }
+  function vminiSync(v,box){
+    if(!box||!box.querySelector) return;
+    var c=box.querySelector('.vmc'); if(!c) return;
+    var playing=!v.paused&&!v.ended;
+    var btn=c.querySelector('.vmp');
+    if(btn) btn.classList.toggle('on',playing);
+    box.classList.toggle('paused',!playing);
+    vminiFill(v,box);
+  }
+  function vminiSize(v,box,c){
+    var r=box.getBoundingClientRect(), h=r.height, w=r.width;
+    if(!h||!w) return;
+    /* 全部尺寸按框高 h 算，并保证「按钮 + 上下留白 ≤ h」，任何小框都不会被裁 */
+    var btn=Math.min(mmClamp(h*0.56,6,30), Math.max(6,h-2)),
+        bar=mmClamp(h*0.10,1,6),
+        padV=Math.max(0,Math.min(mmClamp(h*0.10,0,8),(h-btn)/2)),
+        gap=mmClamp(h*0.14,2,10), padH=mmClamp(h*0.10,2,10), fs=mmClamp(h*0.30,8,13);
+    var p=c.querySelector('.vmp'), s=c.querySelector('.vms'), tt=c.querySelector('.vmt');
+    c.style.padding=Math.round(padV)+'px '+Math.round(padH)+'px';
+    c.style.gap=Math.round(gap)+'px';
+    c.style.maxHeight=Math.round(h)+'px';
+    if(p){ p.style.width=Math.round(btn)+'px'; p.style.height=Math.round(btn)+'px'; p.style.minWidth='0';
+           p.style.fontSize=Math.round(btn*0.62)+'px'; }
+    if(s){ s.style.height=Math.round(bar)+'px'; s.style.marginTop=Math.round(padV*0.35)+'px';
+           s.style.marginBottom=Math.round(padV*0.35)+'px'; }
+    if(tt){ tt.style.fontSize=Math.round(fs)+'px';
+            tt.style.display=(w>250&&h>28)?'':'none'; }
+  }
+  function vminiBuild(v,box){
+    var c=document.createElement('div');
+    c.className='vmc';
+    c.innerHTML='<button class="vmp" type="button" title="播放 / 暂停"></button>'+
+                '<div class="vms" title="点一下跳到这个位置"><i></i></div>'+
+                '<span class="vmt"></span>';
+    box.appendChild(c);
+    var p=c.querySelector('.vmp'), s=c.querySelector('.vms');
+    c.addEventListener('click',function(e){ e.stopPropagation(); });
+    c.addEventListener('pointerdown',function(e){ e.stopPropagation(); });
+    if(p) p.addEventListener('click',function(e){
+      e.preventDefault(); e.stopPropagation(); vminiToggle(v);
+    });
+    function seek(e){
+      var r=s.getBoundingClientRect(); if(!r.width) return;
+      var d=v.duration; if(!isFinite(d)||d<=0) return;
+      var x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
+      try{ v.currentTime=d*x; }catch(err){}
+      vminiFill(v,box);
+    }
+    if(s){
+      s.addEventListener('pointerdown',function(e){
+        e.preventDefault(); e.stopPropagation();
+        s.__drag=true;
+        try{ s.setPointerCapture(e.pointerId); }catch(err){}
+        seek(e);
+      });
+      s.addEventListener('pointermove',function(e){ if(s.__drag){ e.preventDefault(); seek(e); } });
+      var endS=function(){ s.__drag=false; };
+      s.addEventListener('pointerup',endS);
+      s.addEventListener('pointercancel',endS);
+    }
+    v.addEventListener('timeupdate',function(){ vminiFill(v,box); });
+    v.addEventListener('loadedmetadata',function(){ vminiFill(v,box); });
+    v.addEventListener('durationchange',function(){ vminiFill(v,box); });
+    v.addEventListener('seeked',function(){ vminiFill(v,box); });
+    ['play','playing'].forEach(function(n){
+      v.addEventListener(n,function(){ vminiSync(v,box); });
+    });
+    ['pause','ended','emptied'].forEach(function(n){
+      v.addEventListener(n,function(){ vminiSync(v,box); });
+    });
+    return c;
+  }
+  /* 只在当前页量尺寸（其它页 display:none，量不到） */
+  function mediaMini(){
+    if(staticMode) return;
+    var sl=slides[cur]; if(!sl) return;
+    [].slice.call(sl.querySelectorAll('video')).forEach(function(v){
+      var box=v.parentNode;
+      if(!box||!box.classList||!box.classList.contains('s')) return;
+      if(box.closest&&box.closest('#zoom')) return;
+      var r=box.getBoundingClientRect();
+      if(!r.width||!r.height) return;
+      var want=(r.height<56)||(r.width<190);
+      var c=box.querySelector('.vmc');
+      if(!want){
+        if(c&&c.parentNode) c.parentNode.removeChild(c);
+        box.classList.remove('mini','paused');
+        try{ if(!v.controls) v.controls=true; }catch(e){}
+        return;
+      }
+      box.classList.add('mini');
+      try{ if(v.controls) v.controls=false; }catch(e){}
+      if(!c) c=vminiBuild(v,box);
+      vminiSize(v,box,c);
+      vminiSync(v,box);
+    });
+  }
+  /* 小视频框里点画面 = 播放/暂停（不再放大）；双击仍可放大看细节 */  document.addEventListener('click',function(e){
+    if(ZOOM.on) return;
+    var b=e.target.closest?e.target.closest('.s.mini'):null;
+    if(!b) return;
+    if(b.classList.contains('lnk')) return;                  /* 挂了超链接：点画面照旧跳链接 */
+    if(e.target.closest&&e.target.closest('.vmc')) return;   /* 控件条自己处理，别翻页 */
+    var v=b.querySelector('video'); if(!v) return;
+    e.preventDefault(); e.stopPropagation();
+    clearTimeout(mediaClickT);
+    mediaClickT=setTimeout(function(){ if(!ZOOM.on) vminiToggle(v); },190);
+  },true);
+  window.addEventListener('resize',function(){ setTimeout(mediaMini,60); });
+  /* 调试口子：控制台里可 __qingyue.mm.scan() 重新量尺寸 */
+  try{ window.__qingyue.mm={scan:mediaMini, size:vminiSize}; }catch(e){}
 
   var start=parseInt((location.hash||'').replace('#',''),10)||1;
   var vtot=0; for(var i=0;i<slides.length;i++) if(!isHid(i)) vtot++;
