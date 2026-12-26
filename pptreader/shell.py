@@ -131,6 +131,16 @@ body.railon #tools{left:calc(50% + 88px)}
 body.railon #bar{left:176px}
 body.fs #rail{opacity:0;transition:opacity .2s}
 body.fs:hover #rail{opacity:1}
+/* ---- v3.6 左侧缩略图栏可折叠：收起后只在左边缘留一条把手 ---- */
+#railTab{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:34;display:none;
+  width:18px;height:78px;align-items:center;justify-content:center;cursor:pointer;
+  background:rgba(16,18,22,.94);color:#c9d1de;border-radius:0 10px 10px 0;
+  box-shadow:3px 0 12px rgba(0,0,0,.38);font:15px/1 "Microsoft YaHei UI",sans-serif;
+  user-select:none;opacity:.6;transition:opacity .18s,background .18s,color .18s,left .16s}
+#railTab:hover{opacity:1;background:#2b6cf0;color:#fff}
+body.railon #railTab{left:176px}
+body.fs #railTab{opacity:0}
+body.fs:hover #railTab{opacity:.6}
 /* ---- 双击放大查看（v3.3） ---- */
 #zoom{position:fixed;inset:0;z-index:60;display:none;background:rgba(8,9,11,.94);
   overflow:hidden;touch-action:none}
@@ -226,7 +236,7 @@ body.fs #bar{background:linear-gradient(transparent,rgba(0,0,0,.55))}
 body.fs.idle,body.fs.idle *{cursor:none !important}
 @media print{
   html,body{background:#fff;overflow:visible}
-  #bar,#notes,#hint,#rail,#qb{display:none !important}
+  #bar,#notes,#hint,#rail,#qb,#railTab{display:none !important}
   .slide{display:block !important;position:relative;page-break-after:always;
     width:100%;height:100vh;opacity:1 !important;transform:none !important;
     animation:none !important;clip-path:none !important}
@@ -257,8 +267,9 @@ JS = r"""
            ink:!!DEF.ink, keysSide:(DEF.keysSide||'right'), swipe:(DEF.swipe!==0),
            qb:!!DEF.qb, tool:(DEF.tool||'pen'), inkW:(DEF.inkW||4),
            inkC:(DEF.inkC||'#e8433a'),
-           /* v3.5：左侧缩略图预览栏，默认开 */
+           /* v3.5：左侧缩略图预览栏，默认开；v3.6 可折叠 */
            rail:(DEF.rail===undefined?true:!!DEF.rail),
+           railFold:!!DEF.railFold,
            /* v3.3：双击图片/视频放大查看，默认开 */
            zoom:(DEF.zoom===undefined?true:!!DEF.zoom)};
   try{
@@ -422,7 +433,7 @@ JS = r"""
   function fit(){
     var pad = bare?0:26;
     var qbH = SET.qb?132:0;
-    var railW = SET.rail?176:0;
+    var railW = (SET.rail && !SET.railFold)?176:0;
     var s=Math.min((innerWidth-railW-pad)/W,(innerHeight-qbH-(bare?0:44))/H);
     if(s<=0) s=0.1;
     for(var i=0;i<slides.length;i++){
@@ -602,7 +613,7 @@ JS = r"""
     else if(k==='n'||k==='N'){ if(notesEl) notesEl.classList.toggle('on'); }
     else if(k==='d'||k==='D'){ inkSet(!SET.ink); }
     else if(k==='q'||k==='Q'){ applyQb(!SET.qb); }
-    else if(k==='l'||k==='L'){ applyRail(!SET.rail); }
+    else if(k==='l'||k==='L'){ railToggle(); }
     else if(SET.ink && k>='1' && k<='7'){
       inkTool(['pen','hl','line','arrow','rect','ellipse','eraser'][parseInt(k,10)-1]);
     }
@@ -641,7 +652,7 @@ JS = r"""
     if(SET.ink) return;                       /* 批注模式下点击＝画画，不翻页 */
     if(ZOOM.on) return;
     if(Date.now()-swipedAt<400) return;       /* 刚滑动过，别再算一次点击 */
-    if(e.target.closest && e.target.closest('#bar,#notes,#panel,#gear,#tools,#qb,#rail,#edge,#zoom,video,.ap,a')) return;
+    if(e.target.closest && e.target.closest('#bar,#notes,#panel,#gear,#tools,#qb,#rail,#railTab,#edge,#zoom,video,.ap,a')) return;
     /* 双击图片/视频是「放大查看」，把第一下点击延后一下，别顺手翻页 */
     if(SET.zoom && zoomWorthy(e.target)){
       clearTimeout(mediaClickT);
@@ -864,7 +875,7 @@ JS = r"""
   var swipeStart=null, swipedAt=0;
   document.addEventListener('pointerdown',function(e){
     if(!SET.swipe||SET.ink) return;
-    if(e.target.closest && e.target.closest('#bar,#panel,#tools,#qb,#rail,#gear,#edge,#zoom,video,.ap,a')) return;
+    if(e.target.closest && e.target.closest('#bar,#panel,#tools,#qb,#rail,#railTab,#gear,#edge,#zoom,video,.ap,a')) return;
     swipeStart={x:e.clientX,y:e.clientY,t:Date.now()};
   });
   document.addEventListener('pointerup',function(e){
@@ -976,15 +987,43 @@ JS = r"""
     bindTileClick(r);
   }
   function railMark(){ markTiles(document.getElementById('rail')); }
+  /* 把「开没开 / 折没折」落到界面上：栏、把手图标、舞台让位、设置里的勾 */
+  function railApply(){
+    var r=document.getElementById('rail'), t=document.getElementById('railTab');
+    var open=!!SET.rail && !SET.railFold;
+    if(r){
+      if(open){ railBuild(); r.classList.add('on'); railMark(); }
+      else r.classList.remove('on');
+    }
+    document.body.classList.toggle('railon', open);
+    if(t){
+      t.style.display = SET.rail?'flex':'none';
+      t.textContent = open?'\u2039':'\u203a';
+      t.title = open?'收起左侧缩略图（L）':'展开左侧缩略图（L）';
+    }
+    var c1=document.getElementById('pRail'); if(c1) c1.checked=!!SET.rail;
+    var c2=document.getElementById('pFold'); if(c2) c2.checked=!!SET.railFold;
+    inkSize(); fit();
+  }
+  function railToggle(){
+    if(!SET.rail){ SET.rail=true; SET.railFold=false; }   /* 关着的时候按 L：先打开 */
+    else SET.railFold=!SET.railFold;                      /* 开着就折／展 */
+    saveSet(); railApply();
+  }
   function applyRail(on){
     var r=document.getElementById('rail'); if(!r) return;
     if(on && SET.qb) applyQb(false);
-    SET.rail=!!on; saveSet();
-    if(SET.rail){ railBuild(); r.classList.add('on'); railMark(); }
-    else r.classList.remove('on');
-    document.body.classList.toggle('railon', SET.rail);
-    inkSize(); fit();
+    SET.rail=!!on;
+    if(!SET.rail) SET.railFold=false;
+    saveSet(); railApply();
   }
+  (function(){
+    var t=document.getElementById('railTab');
+    if(t) t.addEventListener('click',function(e){
+      e.preventDefault(); e.stopPropagation();
+      SET.railFold=!SET.railFold; saveSet(); railApply();
+    });
+  })();
 
   /* ================= v3.3 双击放大查看 ================= */
   /* 图片：双击弹出全屏浮层，滚轮缩放、拖动平移；
@@ -1346,6 +1385,7 @@ JS = r"""
   bindCheck('pSwipe','swipe');
   bindCheck('pQb','qb',function(){ applyQb(SET.qb); });
   bindCheck('pRail','rail',function(){ applyRail(SET.rail); });
+  bindCheck('pFold','railFold',function(){ railApply(); });
   bindCheck('pZoom','zoom',function(){ if(!SET.zoom&&ZOOM.on) zoomClose(); });
   var pKR=document.getElementById('pKeysR'), pKL=document.getElementById('pKeysL');
   function setKeysSide(v){
@@ -1362,7 +1402,7 @@ JS = r"""
   fit();
   if(slides.length){ setTimeout(fit,60); setTimeout(fit,400); }
   inkSize(); inkSync(); applyKeysSide();
-  if(SET.rail) applyRail(true); else applyQb(SET.qb);
+  if(SET.rail) railApply(); else applyQb(SET.qb);
   window.addEventListener('resize',function(){ inkSize(); qbScale(); qbScaleRail(); });
 })();
 """
@@ -1406,6 +1446,7 @@ PANEL = """<button id="gear" title="设置（S）">⚙</button>
     <label><input type="checkbox" id="pKeysL">翻页按钮放左侧</label>
     <label><input type="checkbox" id="pQb">显示快速选页栏（Q）</label>
     <label><input type="checkbox" id="pRail">显示左侧缩略图预览栏（L）</label>
+    <label><input type="checkbox" id="pFold">左侧栏折叠，只留一条把手</label>
   </div>
 
   <div class="grp">
@@ -1452,6 +1493,7 @@ EDGE = """<div id="edge">
   <button id="eNext" title="下一页（→）">›</button>
 </div>
 <div id="rail"></div>
+<div id="railTab" title="收起／展开左侧缩略图（L）"></div>
 <div id="qb"></div>"""
 
 # ---------------------------------------------------------------- v3.2 简易编辑
