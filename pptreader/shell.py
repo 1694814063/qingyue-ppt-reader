@@ -141,6 +141,9 @@ body.fs:hover #rail{opacity:1}
 body.railon #railTab{left:176px}
 body.fs #railTab{opacity:0}
 body.fs:hover #railTab{opacity:.6}
+/* ---- v3.7 兼容翻页笔：B／句号 黑屏 ---- */
+#blk{position:fixed;inset:0;z-index:70;display:none;background:#000;cursor:none;touch-action:none}
+body.blkon #blk{display:block}
 /* ---- 双击放大查看（v3.3） ---- */
 #zoom{position:fixed;inset:0;z-index:60;display:none;background:rgba(8,9,11,.94);
   overflow:hidden;touch-action:none}
@@ -271,7 +274,9 @@ JS = r"""
            rail:(DEF.rail===undefined?true:!!DEF.rail),
            railFold:!!DEF.railFold,
            /* v3.3：双击图片/视频放大查看，默认开 */
-           zoom:(DEF.zoom===undefined?true:!!DEF.zoom)};
+           zoom:(DEF.zoom===undefined?true:!!DEF.zoom),
+           /* v3.7：兼容翻页笔（PageDown/PageUp、媒体键、F5 放映、B 黑屏），默认开 */
+           clicker:(DEF.clicker!==0)};
   try{
     var _sv=JSON.parse(localStorage.getItem('qy:'+location.pathname)||'{}');
     for(var _k in _sv){ if(SET.hasOwnProperty(_k)) SET[_k]=_sv[_k]; }
@@ -581,6 +586,7 @@ JS = r"""
   document.addEventListener('fullscreenchange', syncFs);
   document.addEventListener('webkitfullscreenchange', syncFs);
   document.addEventListener('dblclick', function(e){
+    if(blkOn()){ setBlk(false); return; }   /* 黑屏时双击＝恢复画面，不切全屏 */
     if(e.target && e.target.closest && e.target.closest('video,.ap,#panel,#bar')) return;
     toggleFull();
   });
@@ -603,11 +609,51 @@ JS = r"""
   ['pointerdown','keydown','wheel'].forEach(function(t){
     document.addEventListener(t, function(){ unmuteAll(); }, true);
   });
+  /* ---- v3.7 兼容翻页笔 ----
+     翻页笔就是一只被系统当成键盘的遥控器，各家发的键不一样：
+     常见 PageDown/PageUp，老式或蓝牙笔发多媒体键（下一曲＝下一页），
+     「开始放映」发 F5，「黑屏」发 B 或句号；部分驱动在浏览器里 e.key 是
+     Unidentified、只剩 keyCode，所以两边都要认。 */
+  var navLock=0;
+  function nav(d){
+    var now=Date.now();
+    if(now-navLock<140) return;          /* 连发/双击只算一次，免得一按跳两页 */
+    navLock=now;
+    if(d>0) advance(); else back();
+  }
+  function blkOn(){ return !!document.body && document.body.classList.contains('blkon'); }
+  function setBlk(v){
+    if(!document.body) return;
+    document.body.classList.toggle('blkon', !!v);
+    if(v) document.body.classList.remove('idle');
+  }
+  function clickerAct(e){
+    var k=e.key||'', c=e.keyCode||e.which||0;
+    if(k==='PageDown'||k==='ArrowRight'||k==='ArrowDown'||k===' '||k==='Spacebar'||k==='Enter'||
+       k==='MediaTrackNext'||k==='MediaPlayPause'||c===34||c===39||c===40||c===32||c===13||c===176||c===179) return 'next';
+    if(k==='PageUp'||k==='ArrowLeft'||k==='ArrowUp'||k==='Backspace'||k==='MediaTrackPrevious'||
+       c===33||c===37||c===38||c===8||c===177) return 'prev';
+    if(k==='F5'||c===116) return 'show';
+    if(k==='b'||k==='B'||k==='.'||k==='。'||k==='Period'||c===66||c===190) return 'black';
+    return '';
+  }
   document.addEventListener('keydown',function(e){
     if(e.target && e.target.closest && e.target.closest('#panel')) return;
-    var k=e.key;
-    if(k==='ArrowRight'||k==='ArrowDown'||k==='PageDown'||k===' '||k==='Enter'){ e.preventDefault(); advance(); }
-    else if(k==='ArrowLeft'||k==='ArrowUp'||k==='PageUp'||k==='Backspace'){ e.preventDefault(); back(); }
+    var k=e.key, act='';
+    if(SET.clicker && !(e.ctrlKey||e.metaKey||e.altKey)) act=clickerAct(e);
+    if(act){
+      e.preventDefault();
+      if(e.repeat) return;               /* 按住不放不连翻 */
+      if(act==='next'){ if(blkOn()) setBlk(false); nav(1); return; }
+      if(act==='prev'){ if(blkOn()) setBlk(false); nav(-1); return; }
+      if(act==='show'){
+        if(!document.fullscreenElement && !document.webkitFullscreenElement) toggleFull();
+        return;
+      }
+      if(act==='black'){ setBlk(!blkOn()); return; }
+    }
+    if(k==='ArrowRight'||k==='ArrowDown'||k==='PageDown'||k===' '||k==='Enter'){ e.preventDefault(); nav(1); }
+    else if(k==='ArrowLeft'||k==='ArrowUp'||k==='PageUp'||k==='Backspace'){ e.preventDefault(); nav(-1); }
     else if(k==='Home'){ go(firstVis()); }
     else if(k==='End'){ go(lastVis()); }
     else if(k==='n'||k==='N'){ if(notesEl) notesEl.classList.toggle('on'); }
@@ -624,7 +670,8 @@ JS = r"""
     else if(k==='s'||k==='S'){ setPanel(!panel.classList.contains('on')); }
     else if(k==='f'||k==='F'||k==='F5'){ e.preventDefault(); toggleFull(); }
     else if(k==='Escape'){
-      if(panel&&panel.classList.contains('on')) setPanel(false);
+      if(blkOn()) setBlk(false);
+      else if(panel&&panel.classList.contains('on')) setPanel(false);
       else if(document.fullscreenElement) document.exitFullscreen();
     }
   });
@@ -648,6 +695,7 @@ JS = r"""
   }
 
   document.addEventListener('click',function(e){
+    if(blkOn()){ setBlk(false); return; }     /* 黑屏时点一下＝恢复画面，不翻页 */
     if(followLink(e)) return;
     if(SET.ink) return;                       /* 批注模式下点击＝画画，不翻页 */
     if(ZOOM.on) return;
@@ -662,7 +710,7 @@ JS = r"""
     advance();
   });
   window.addEventListener('wheel',function(e){
-    if(ZOOM.on) return;
+    if(ZOOM.on||blkOn()) return;
     if(Math.abs(e.deltaY)<8) return;
     if(e.target.closest && e.target.closest('video,.ap,#panel,#gear,#zoom')) return;
     if(e.deltaY>0) advance(); else back();
@@ -1311,6 +1359,12 @@ JS = r"""
   function setPanel(on){
     if(panel) panel.classList.toggle('on',on);
     if(gear) gear.classList.toggle('on',on);
+    /* v3.7：关面板时把焦点从面板里的控件上挪开，否则翻页笔下一步按键会被
+       面板拦掉（焦点停在复选框上，PageDown 不翻页） */
+    if(!on){
+      var ae=document.activeElement;
+      if(ae && ae.blur && ae.closest && ae.closest('#panel')) ae.blur();
+    }
   }
   if(gear){
     gear.addEventListener('pointerdown',function(e){ e.stopPropagation(); });
@@ -1385,6 +1439,7 @@ JS = r"""
   bindCheck('pSwipe','swipe');
   bindCheck('pQb','qb',function(){ applyQb(SET.qb); });
   bindCheck('pRail','rail',function(){ applyRail(SET.rail); });
+  bindCheck('pClicker','clicker');
   bindCheck('pFold','railFold',function(){ railApply(); });
   bindCheck('pZoom','zoom',function(){ if(!SET.zoom&&ZOOM.on) zoomClose(); });
   var pKR=document.getElementById('pKeysR'), pKL=document.getElementById('pKeysL');
@@ -1447,6 +1502,9 @@ PANEL = """<button id="gear" title="设置（S）">⚙</button>
     <label><input type="checkbox" id="pQb">显示快速选页栏（Q）</label>
     <label><input type="checkbox" id="pRail">显示左侧缩略图预览栏（L）</label>
     <label><input type="checkbox" id="pFold">左侧栏折叠，只留一条把手</label>
+    <label><input type="checkbox" id="pClicker">兼容翻页笔（PageDown／PageUp、媒体键、F5 放映、B 黑屏）</label>
+    <p class="hint">翻页笔用的是 PageDown／PageUp，老式蓝牙笔发的是「下一曲／播放暂停」媒体键，
+      两种都认。开始放映键（F5）进全屏，黑屏键（B 或句号）黑屏，再按一次或点一下恢复。</p>
   </div>
 
   <div class="grp">
@@ -1494,7 +1552,8 @@ EDGE = """<div id="edge">
 </div>
 <div id="rail"></div>
 <div id="railTab" title="收起／展开左侧缩略图（L）"></div>
-<div id="qb"></div>"""
+<div id="qb"></div>
+<div id="blk" title="点击恢复画面（B）"></div>"""
 
 # ---------------------------------------------------------------- v3.2 简易编辑
 EDIT_CSS = """
