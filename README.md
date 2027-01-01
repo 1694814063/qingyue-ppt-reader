@@ -2,6 +2,8 @@
 
 **简体中文** ｜ [English](#english) ｜ [产品页](https://1694814063.github.io/qingyue-ppt-reader/)
 
+> **English:** An offline PPTX-to-HTML reader for Windows that turns `.pptx` files into a double-click-ready offline show: layout, images, video, audio, hyperlinks, transitions and entrance animations are preserved, fonts are bundled in, and no Python or Office is required.
+
 > **⛔ 当前 Release 暂无可下载的可执行文件。** v1.0.0–v1.0.2 的 exe 已全部下架：那几版界面里还带着「生成的 HTML 里不写来源信息」勾选项，与 AGPL-3.0 的来源声明要求冲突。源码已修正（提交 `797d0e5` 起对外一律写入来源声明），新版构建发布后此处会恢复下载。
 > 现在想用，可以直接跑源码（见下方「怎么用」），或按「打包成 exe」一节自行构建。
 
