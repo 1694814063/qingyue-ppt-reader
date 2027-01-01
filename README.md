@@ -238,6 +238,7 @@ Windows runner 上打三件套并自动发一个同名 Release，版本号从 ta
 | 3.5.1 | 窄条视频不再点一下放大：换成按视频框大小自动缩小的控件条（播放键、进度、时间跟着缩） | `shell.py` 的 `.vmc` / `mediaMini()` / `vminiSize()` |
 | 3.6.0 | 左侧缩略图栏可折叠：收起后只在左边缘留一条把手，舞台自动回到正中 | `shell.py` 的 `#railTab` / `railApply()` / `SET.railFold` |
 | 3.7.0 | 兼容翻页笔：PageDown／PageUp、老式蓝牙笔的媒体键、F5 开始放映、B／句号黑屏；连发只算一页 | `shell.py` 的 `clickerAct()` / `nav()` / `#blk` |
+| 3.8.0 | 厂商字体兜底：本机没装华文楷体等华文/方正厂商字体时，自动退到楷体/黑体等同族通用字体；输出的字体栈里也带上兜底族名 | `fonts.py` 的 `resolve_system()` / `_fallback_names()`、`render.py` 的 `font_stack` |
 
 ## 排版保真（2026-12-19 修正）
 
@@ -342,6 +343,7 @@ PPTX 解析、渲染、放映外壳全部是本项目自己实现的。
 | `v3.5.1` | 窄条视频不再点一下放大：控件条按视频框大小自动缩小，又扁又小的框里也能直接看到播放键、点进度条 |
 | `v3.6.0` | 左侧缩略图栏可折叠：左边缘一条把手，点一下收起/展开（`L` 也行），折叠时舞台回到正中；状态会记住 |
 | `v3.7.0` | 兼容翻页笔：PageDown／PageUp 翻页；老式蓝牙笔发的是「下一曲／播放暂停」媒体键，同样认；开始放映键（F5）进全屏，黑屏键（B 或句号）黑屏、再按一次或点一下恢复；连点只算一页 |
+| `v3.8.0` | 厂商字体兜底：PPT 指定华文楷体而本机没装时，用楷体（KaiTi）等同族通用字体顶替嵌入；字体栈里也补上兜底族名，观看端缺字时优先落到同族字体而不是默认黑体 |
 | `v4.0.0` | PPT 转视频，三种引擎自选（PowerPoint 导出 / HTML 录帧 / 静态快速）；ffmpeg 打进安装包与便携版；转换前确认是否播完再跳，背景音频跨页连续 |
 
 每个版本发布前都要过一遍 ROADMAP 里的「防崩总则」：新功能带开关、失败只降级不抛异常、
@@ -615,6 +617,7 @@ shifts, or a file is renamed, **this list must be updated in the same commit**.
 | 3.5.1 | Thin strips no longer zoom on click: the control bar itself scales down to the video box (play button, progress and time shrink with it) | `.vmc` / `mediaMini()` / `vminiSize()` in `shell.py` |
 | 3.6.0 | The left thumbnail rail can be collapsed: it shrinks to a thin handle on the left edge and the slide recentres | `#railTab` / `railApply()` / `SET.railFold` in `shell.py` |
 | 3.7.0 | Presentation-remote support: PageDown/PageUp, media keys from older Bluetooth remotes, F5 to start the show, B/dot for a black screen; rapid repeats count as one page | `clickerAct()` / `nav()` / `#blk` in `shell.py` |
+| 3.8.0 | Vendor-font fallback: when an ST/FZ family (e.g. STKaiti) is missing, fall back to the generic sibling (KaiTi/SimHei); fallback families are also listed in the CSS font stack | `resolve_system()` / `_fallback_names()` in `fonts.py`, `font_stack` in `render.py` |
 
 ## Layout fidelity (fixes from 2026-12-19)
 
@@ -737,6 +740,7 @@ The construction plan for upcoming versions is in [ROADMAP.md](ROADMAP.md); scop
 | `v3.5.1` | Thin strips no longer zoom on click: the control bar scales down to the video box, so even a very short frame shows a usable play button and seek bar | done |
 | `v3.6.0` | Collapsible left thumbnail rail: a handle on the left edge folds/unfolds it (`L` too), the slide recentres when folded, and the state is remembered | done |
 | `v3.7.0` | Presentation remotes work: PageDown/PageUp, plus the media keys some older Bluetooth remotes send; the start-show key (F5) enters fullscreen, the black-screen key (B or dot) blanks the slide and any key or click brings it back; repeated presses count once | done |
+| `v3.8.0` | Vendor-font fallback: if the deck asks for STKaiti and it is absent, KaiTi is embedded instead; fallback families also appear in the CSS stack so viewers without the vendor font land on a sibling face | done |
 | `v4.0.0` | PPT-to-video with three selectable engines (PowerPoint export / HTML frame capture / static fast mode); ffmpeg bundled into the installer and the portable build; confirm "wait for media to finish" before converting, background audio continues across slides | planned |
 
 Every release must pass the "don't break it" rules in ROADMAP: new features get switches, failures

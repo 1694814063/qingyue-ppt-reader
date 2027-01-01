@@ -18,6 +18,7 @@ import re
 from .ooxml import (A, P, R, ln, emu2px, safe_float, esc, color_of,
                     Package, Theme)
 from .anim import parse_transition, parse_timing, shape_anim_map
+from .fonts import _fallback_names
 
 # 预设形状 -> CSS
 PRESET_CSS = {
@@ -399,6 +400,10 @@ class Renderer:
             if fam not in fams:
                 fams.append(fam)
                 self.used_fonts.setdefault(n.strip().lower(), n)
+            # 厂商族名兜底：观看端没有华文楷体时，再退到楷体（KaiTi）
+            for fb in _fallback_names(n):
+                if fb not in fams:
+                    fams.append(fb)
         for f in ("Microsoft YaHei", "PingFang SC", "Noto Sans SC", "sans-serif"):
             if f not in fams:
                 fams.append(f)

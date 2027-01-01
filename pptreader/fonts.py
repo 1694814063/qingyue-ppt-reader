@@ -56,6 +56,46 @@ ZH2EN = {
     "汉仪旗黑": "hyqihei", "微软雅黑 Light": "microsoft yahei light",
 }
 
+# 厂商族名兜底：本机没装厂商字体（如华文楷体 / STKaiti）时，用同族通用字体顶替。
+# 键为小写族名，值为按顺序尝试的兜底族名（中文名或 ZH2EN 里的英文名均可）。
+VENDOR_FALLBACK = {
+    # 华文（ST）系列
+    "华文楷体": ["楷体"], "stkaiti": ["楷体", "kaiti"],
+    "华文宋体": ["宋体"], "stsong": ["宋体", "simsun"],
+    "华文中宋": ["宋体"], "stzhongsong": ["宋体", "simsun"],
+    "华文仿宋": ["仿宋"], "stfangsong": ["仿宋", "fangsong"],
+    "华文细黑": ["黑体"], "stheiti light": ["黑体", "simhei"], "stheiti": ["黑体", "simhei"],
+    "华文隶书": ["隶书"], "stliti": ["隶书", "lisu"],
+    "华文行楷": ["楷体"], "stxingkai": ["楷体", "kaiti"],
+    "华文新魏": ["楷体"], "stxinwei": ["楷体", "kaiti"],
+    "华文琥珀": ["黑体"], "sthupo": ["黑体", "simhei"],
+    "华文彩云": ["黑体"], "stcaiyun": ["黑体", "simhei"],
+}
+
+# 可直接剥掉的厂商前缀（中文 / 英文），剥完拿剩余部分再去表里找
+_VENDOR_PREFIX_ZH = ("华文", "方正", "汉仪", "华康", "文鼎")
+_VENDOR_PREFIX_EN = ("st", "fz", "hy")
+
+
+def _fallback_names(name):
+    """厂商族名的兜底候选名：华文楷体 -> 楷体；stkaiti -> kaiti。"""
+    out = []
+    low = _norm(name)
+    for cand in VENDOR_FALLBACK.get(low, []):
+        if cand not in out:
+            out.append(cand)
+    for pref in _VENDOR_PREFIX_ZH:
+        if name.startswith(pref) and len(name) > len(pref):
+            rem = name[len(pref):]
+            if rem not in out:
+                out.append(rem)
+    for pref in _VENDOR_PREFIX_EN:
+        if low.startswith(pref) and len(low) > len(pref):
+            rem = low[len(pref):]
+            if rem not in out:
+                out.append(rem)
+    return out
+
 
 def _norm(name):
     n = (name or "").strip().lower()
@@ -163,17 +203,40 @@ def system_fonts():
     return table
 
 
-def lookup_system(name, table=None):
+def resolve_system(name, table=None):
+    """在本机字体表里查字体，返回 (路径, 实际命中的族名)；未命中 (None, None)。
+
+    命中顺序：原名 → 去字重后缀 → 中英映射 → 包含匹配 → 厂商族名兜底
+    （本机没有「华文楷体」时退到「楷体」）。
+    """
     table = table if table is not None else system_fonts()
-    for key in (_norm(name), _strip_style(name), _norm(ZH2EN.get(name, ""))):
-        if key and key in table:
-            return table[key]
+
+    def hit(cand):
+        for key in (_norm(cand), _strip_style(cand), _norm(ZH2EN.get(cand, ""))):
+            if key and key in table:
+                return table[key]
+        return None
+
+    path = hit(name)
+    if path:
+        return path, name
     # 包含匹配（"Microsoft YaHei UI" -> "microsoft yahei"）
     base = _strip_style(name)
-    for key, path in table.items():
+    for key, p in table.items():
         if base and (key.startswith(base) or base in key):
-            return path
-    return None
+            return p, name
+    # 厂商兜底：华文楷体 -> 楷体
+    for cand in _fallback_names(name):
+        path = hit(cand)
+        if path:
+            return path, cand
+    return None, None
+
+
+def lookup_system(name, table=None):
+    """兼容旧调用：只返回路径。"""
+    path, _ = resolve_system(name, table)
+    return path
 
 
 # ------------------------------------------------------------------ 解包 .fntdata
@@ -254,8 +317,12 @@ class FontBook:
             data, kind = emb[0], emb[1]
             src = "内嵌"
         if data is None:
-            path = lookup_system(name, self.sys_fonts())
+            path, matched = resolve_system(name, self.sys_fonts())
             if path:
+                if matched and _norm(matched) != _norm(name) \
+                        and _norm(ZH2EN.get(name, "")) != _norm(matched):
+                    self.warnings.append(
+                        "「%s」本机未安装，已用「%s」顶替" % (name, matched))
                 ext = os.path.splitext(path)[1].lower()
                 kind = {".ttf": "ttf", ".otf": "otf", ".ttc": "ttc",
                         ".woff": "woff", ".woff2": "woff2"}.get(ext)
